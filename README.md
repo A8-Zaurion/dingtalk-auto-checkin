@@ -29,12 +29,22 @@
 
 ---
 
+## 下载与支持范围
+
+- **安装包**：前往 [Releases 页面](https://github.com/A8-Zaurion/dingtalk-auto-checkin/releases/latest) 下载 `DingTalkAutoCheckin-v2.1.apk`（或直接下载本仓库根目录的 `自动打卡-v2.1.apk`）。
+- **APK 简介**：仅约 **800 KB**，纯原生 Java 编写，**无广告、无第三方 SDK、零联网权限（完全离线运行）**；打开后按 3 步即可上手：开定时开关 → 开权限 → 点「10 秒测试」熄屏验证。
+- **支持设备**：**Android 8.1（API 27）～ Android 15（API 35）** 及 **HarmonyOS 2 / 3 / 4**，覆盖华为、荣耀、小米、红米、OPPO、一加、vivo、iQOO、三星、原生安卓等主流机型，不挑屏幕分辨率和芯片架构。
+- **不支持设备**：
+  - **纯血鸿蒙（HarmonyOS NEXT / 5.0+）**（系统不再支持安装 `.apk`）；
+  - **Android 8.0 及更早版本**的旧机型；
+  - **iOS（iPhone / iPad）**（仅限安卓用户）。
+
+---
+
 ## 手机端安装与使用教程（零基础版）
 
-> 适用系统：**Android 8.1（API 27）及以上**（华为、荣耀、小米、OPPO、vivo、一加、三星、原生安卓通用）。
-
 ### 第 1 步：下载并安装 APK
-前往 [Releases 页面](https://github.com/A8-Zaurion/dingtalk-auto-checkin/releases/latest) 下载最新 `DingTalkAutoCheckin-v2.1.apk`（或直接下载仓库根目录的 `自动打卡-v2.1.apk`）安装到手机。
+下载上方 `DingTalkAutoCheckin-v2.1.apk` 安装到手机（安装时如提示「风险提示」或「未知来源」，按系统提示允许继续安装即可）。
 
 ### 第 2 步：在手机上开齐权限
 打开「自动打卡」，开启顶部 **「每天定时打卡」** 开关，然后按主界面 **「权限与状态」** 逐项把未开启的都点开：
