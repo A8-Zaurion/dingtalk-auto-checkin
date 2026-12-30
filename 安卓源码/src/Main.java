@@ -99,9 +99,22 @@ public class Main extends Activity {
                 .setPositiveButton("去设置",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                 .show());
         }
+        PowerManager pm=getSystemService(PowerManager.class);
+        boolean batteryOk=pm!=null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        if(batteryOk){
+            line(state,"电池优化白名单已开",15,FAINT,false,8);
+        }else{
+            action(state,"允许忽略电池优化",v->{
+                try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}
+                catch(Exception e){
+                    try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}
+                    catch(Exception e2){settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);}
+                }
+            });
+        }
         boolean secure=getSystemService(KeyguardManager.class).isDeviceSecure();
-        line(state,secure?"安全锁开启时，解锁后可点通知打开。":"熄屏时会尝试唤醒手机并打开钉钉。",14,FAINT,false,6);
-        line(state,"华为手机建议在「应用启动管理」中允许自启动、关联启动和后台活动。",14,FAINT,false,6);
+        line(state,secure?"已设锁屏密码：到点发高优提醒，10 分钟内一解锁立即自动打卡。":"无锁屏密码：熄屏到点自动唤醒打卡，完成后自动关屏。",14,FAINT,false,6);
+        line(state,"建议在系统「应用管理 / 权限管理」中允许自启动、后台弹出界面和后台活动（各品牌名称略有不同）。",14,FAINT,false,6);
         action(root,"15 秒后演练",v->new AlertDialog.Builder(this).setTitle("演练极速打卡流程")
             .setMessage("15 秒后自动打开钉钉并退出：亮屏时弹出「打卡成功」卡片，息屏时发锁屏通知并自动关屏（不点击任何打卡按钮）。")
             .setNegativeButton("取消",null).setPositiveButton("开始测试",(d,w)->{

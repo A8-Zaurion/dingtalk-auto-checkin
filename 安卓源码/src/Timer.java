@@ -51,7 +51,7 @@ public class Timer extends BroadcastReceiver {
     }
     static void stopRetry(Context c){
         c.getSystemService(AlarmManager.class).cancel(alarm(c,AGAIN,0));
-        prefs(c).edit().remove("until").apply();
+        prefs(c).edit().remove("until").remove("wait_dry").apply();
     }
     static void stop(Context c){
         AttendanceService.cancel();
@@ -68,6 +68,28 @@ public class Timer extends BroadcastReceiver {
               .setContentText(msg).setStyle(new Notification.BigTextStyle().bigText(msg))
               .setOnlyAlertOnce(true).setAutoCancel(true).setTimeoutAfter(3600000L)
               .setContentIntent(PendingIntent.getActivity(c,2,ui,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build();
+        try{nm.notify(21,n);}catch(SecurityException ignored){}
+    }
+    /** 有密码锁屏等待解锁时的高优先级提醒：点此通知会走自动核验与结果弹窗流程。 */
+    static void unlockNotice(Context c,boolean dry){
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡结果弹窗",NotificationManager.IMPORTANCE_HIGH);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(ch);
+        Intent ui=new Intent(c,Open.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("dry",dry).putExtra("screenOff",false);
+        String msg="21:00 已到，请解锁手机后自动打开钉钉打卡（也可点此立即打开）。";
+        Notification n=new Notification.Builder(c,RESULT_CHANNEL)
+              .setSmallIcon(R.drawable.small)
+              .setContentTitle("自动打卡 · 等待解锁")
+              .setContentText(msg)
+              .setStyle(new Notification.BigTextStyle().bigText(msg))
+              .setVisibility(Notification.VISIBILITY_PUBLIC)
+              .setOnlyAlertOnce(true)
+              .setAutoCancel(true)
+              .setTimeoutAfter(3600000L)
+              .setContentIntent(PendingIntent.getActivity(c,5,ui,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE))
+              .build();
         try{nm.notify(21,n);}catch(SecurityException ignored){}
     }
     /** 高优先级结果通知（锁屏可见、横幅弹出）：用于展示「打卡成功」或「打卡失败，不在学校请自行打卡」。 */
@@ -106,27 +128,29 @@ public class Timer extends BroadcastReceiver {
                 resultNotice(c,false,"自动打卡 · 打卡失败","定时延迟未自动触发，请自行打开钉钉打卡");
                 return;
             }
-            prefs(c).edit().putLong("until",now+(TEST.equals(type)?60000L:600000L)).commit();
+            prefs(c).edit().putLong("until",now+(TEST.equals(type)?60000L:600000L))
+                .putBoolean("wait_dry",TEST.equals(type)).commit();
         }else if(AGAIN.equals(type)){
             if(now>prefs(c).getLong("until",0))return;
         }else{
             daily(c);
             return;
         }
+        boolean isDry=TEST.equals(type) || (AGAIN.equals(type) && prefs(c).getBoolean("wait_dry",false));
         PowerManager pm=c.getSystemService(PowerManager.class);
         boolean wasScreenOff=(pm!=null && !pm.isInteractive());
-        status(c,TEST.equals(type)?"测试定时已触发":"定时已触发");
-        notice(c,"正在唤醒钉钉执行极速打卡…");
+        status(c,isDry?"测试定时已触发":"定时已触发");
         KeyguardManager k=c.getSystemService(KeyguardManager.class);
         if(k.isKeyguardLocked() && k.isDeviceSecure()){
             status(c,"等待解锁");
-            notice(c,"请先解锁手机，或点此打开钉钉打卡。");
+            unlockNotice(c,isDry);
             if(now+45000L<=prefs(c).getLong("until",0))schedule(c,AGAIN,now+45000L);
             return;
         }
+        notice(c,"正在唤醒钉钉执行极速打卡…");
         try{
             c.startActivity(new Intent(c,Open.class)
-                .putExtra("dry",TEST.equals(type))
+                .putExtra("dry",isDry)
                 .putExtra("screenOff",wasScreenOff)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
         }catch(RuntimeException ex){

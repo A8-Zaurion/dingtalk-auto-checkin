@@ -75,7 +75,7 @@ public final class AttendanceService extends AccessibilityService {
     private boolean unlockRegistered;
     private final BroadcastReceiver unlockReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) showPendingUnlockPopup();
+            if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) onUserUnlocked();
         }
     };
 
@@ -116,7 +116,12 @@ public final class AttendanceService extends AccessibilityService {
         connected = this;
         if (!unlockRegistered) {
             try {
-                registerReceiver(unlockReceiver, new IntentFilter(Intent.ACTION_USER_PRESENT));
+                IntentFilter filter = new IntentFilter(Intent.ACTION_USER_PRESENT);
+                if (Build.VERSION.SDK_INT >= 33) {
+                    registerReceiver(unlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    registerReceiver(unlockReceiver, filter);
+                }
                 unlockRegistered = true;
             } catch (RuntimeException ignored) { }
         }
@@ -220,6 +225,27 @@ public final class AttendanceService extends AccessibilityService {
                 Log.i(TAG, "自动息屏锁屏: " + locked);
             }, 2000);
         }
+    }
+
+    private void onUserUnlocked() {
+        SharedPreferences p = Timer.prefs(this);
+        long waitUntil = p.getLong("until", 0);
+        if (waitUntil > System.currentTimeMillis() && started == 0) {
+            boolean waitDry = p.getBoolean("wait_dry", false);
+            Timer.stopRetry(this);
+            Log.i(TAG, "检测到用户解锁，立即执行待办打卡 dry=" + waitDry);
+            Timer.status(this, "已解锁，正在打开钉钉");
+            try {
+                startActivity(new Intent(this, Open.class)
+                        .putExtra("dry", waitDry)
+                        .putExtra("screenOff", false)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            } catch (RuntimeException ex) {
+                Log.w(TAG, "unlockLaunch", ex);
+            }
+            return;
+        }
+        showPendingUnlockPopup();
     }
 
     private void showPendingUnlockPopup() {
