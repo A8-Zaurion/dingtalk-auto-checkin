@@ -408,11 +408,13 @@ public final class AttendanceService extends AccessibilityService {
                 scrollToTop(s.rootBounds);
                 return;
             }
-            // 演练模式：已确认处于钉钉首页消息顶部且可读到工作通知区域 -> 预览「打卡成功」退出与弹窗流程
-            if (dry && now - started >= 3000) {
+            // 测试模式：已确认自动打开钉钉并读取到首页，弹出「打卡成功（测试）」提醒
+            if (dry && now - started >= 2500) {
                 String latest = s.latestAttendanceText();
-                String detail = latest != null ? ("演练完成，最近记录：" + latest) : "演练完成，首页读取正常";
-                finishRun(true, "打卡成功（演练）", detail, "演练完成（" + (wasScreenOff ? "息屏自动关屏" : "亮屏退回弹窗") + "）：" + detail);
+                String sub = "测试通过，正式 21:00 将自动打卡并按结果提醒";
+                String log = "测试完成（" + (wasScreenOff ? "息屏自动关屏" : "亮屏退回弹窗") + "）"
+                        + (latest != null ? (" · " + latest) : "");
+                finishRun(true, "打卡成功（测试）", sub, log);
             }
             return;
         }

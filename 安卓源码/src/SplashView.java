@@ -30,7 +30,7 @@ public final class SplashView extends View {
 
     private final boolean dark;
     private final Runnable onFinish;
-    private final Bitmap bmpZjsu, bmpDing, bmpQw, bmpHero;
+    private final Bitmap bmpZjsu, bmpDing, bmpQw, bmpHero, bmpWalker;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -76,6 +76,7 @@ public final class SplashView extends View {
         bmpDing = BitmapFactory.decodeResource(getResources(), R.drawable.badge_ding);
         bmpQw = BitmapFactory.decodeResource(getResources(), R.drawable.bg_quanwei);
         bmpHero = BitmapFactory.decodeResource(getResources(), R.drawable.hero_icon);
+        bmpWalker = BitmapFactory.decodeResource(getResources(), R.drawable.splash_walker);
         setOnClickListener(v -> finishNow());
     }
 
@@ -232,7 +233,7 @@ public final class SplashView extends View {
                 float qwScale = 1.22f - 0.22f * qwP;
                 float qwW = W * 1.18f * qwScale;
                 float qwH = qwW * bmpQw.getHeight() / (float) bmpQw.getWidth();
-                paint.setAlpha((int) (255 * qwP * (dark ? 0.19f : 0.14f)));
+                paint.setAlpha((int) (255 * qwP * (dark ? 0.26f : 0.22f)));
                 dstRect.set(cx - qwW / 2f, cy - qwH * 0.52f, cx + qwW / 2f, cy + qwH * 0.48f);
                 canvas.drawBitmap(bmpQw, null, dstRect, paint);
                 paint.setAlpha(255);
@@ -290,7 +291,7 @@ public final class SplashView extends View {
                 canvas.restore();
             }
 
-            // 4. Clean Typography (Top kicker + slogan, Bottom GitHub link)
+            // 4. Clean Typography (Top kicker + slogan) & Bottom Walker figure flush to bottom edge
             textPaint.setTextAlign(Paint.Align.CENTER);
 
             float kP = easeOutCubic(clamp01((dt - 0.16f) / 0.40f));
@@ -300,7 +301,7 @@ public final class SplashView extends View {
                 textPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
                 textPaint.setTextSize(dp(19));
                 textPaint.setLetterSpacing(0.10f);
-                canvas.drawText("21:00 权威接管", cx, H * 0.19f + (1f - kP) * dp(12), textPaint);
+                canvas.drawText("21:00 权威接管", cx, H * 0.18f + (1f - kP) * dp(12), textPaint);
             }
 
             float slP = easeOutCubic(clamp01((dt - 0.26f) / 0.42f));
@@ -310,23 +311,18 @@ public final class SplashView extends View {
                 textPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
                 textPaint.setTextSize(dp(22));
                 textPaint.setLetterSpacing(0.02f);
-                canvas.drawText("钉钉打卡，这不轻轻松松？", cx, H * 0.245f + (1f - slP) * dp(14), textPaint);
+                canvas.drawText("钉钉打卡，这不轻轻松松？", cx, H * 0.235f + (1f - slP) * dp(14), textPaint);
             }
 
-            float fP = easeOutCubic(clamp01((dt - 0.36f) / 0.42f));
-            if (fP > 0f) {
-                float baseY = H - dp(62) + (1f - fP) * dp(10);
-                textPaint.setLetterSpacing(0f);
-                textPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-                textPaint.setColor(dark ? 0xFF636366 : 0xFF9CA3AF);
-                textPaint.setAlpha((int) (255 * fP));
-                textPaint.setTextSize(dp(11.5f));
-                canvas.drawText("开源项目见 GitHub", cx, baseY, textPaint);
-
-                textPaint.setColor(dark ? 0xFF98989D : 0xFF6B7280);
-                textPaint.setAlpha((int) (255 * fP));
-                textPaint.setTextSize(dp(12f));
-                canvas.drawText("github.com/A8-Zaurion/dingtalk-auto-checkin", cx, baseY + dp(18), textPaint);
+            float fP = easeOutCubic(clamp01((dt - 0.34f) / 0.46f));
+            if (fP > 0f && bmpWalker != null) {
+                float ww = dp(154);
+                float wh = ww * bmpWalker.getHeight() / (float) bmpWalker.getWidth();
+                float offset = (1f - fP) * dp(32);
+                paint.setAlpha((int) (255 * fP));
+                dstRect.set(cx - ww / 2f, H - wh + offset, cx + ww / 2f, H + offset);
+                canvas.drawBitmap(bmpWalker, null, dstRect, paint);
+                paint.setAlpha(255);
             }
         }
 

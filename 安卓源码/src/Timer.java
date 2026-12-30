@@ -16,7 +16,17 @@ public class Timer extends BroadcastReceiver {
     static boolean exact(Context c){return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();}
     static String format(long t){return new SimpleDateFormat("MM月dd日 HH:mm:ss",Locale.CHINA).format(new Date(t));}
     static void status(Context c,String message){
-        prefs(c).edit().putString("status",format(System.currentTimeMillis())+"   "+message).commit();
+        String entry=format(System.currentTimeMillis())+"   "+message;
+        SharedPreferences p=prefs(c);
+        String old=p.getString("history","");
+        StringBuilder sb=new StringBuilder(entry);
+        if(!old.isEmpty()){
+            String[] lines=old.split("\n");
+            for(int idx=0;idx<lines.length && idx<9;idx++){
+                if(!lines[idx].isEmpty())sb.append('\n').append(lines[idx]);
+            }
+        }
+        p.edit().putString("status",entry).putString("history",sb.toString()).commit();
         Log.i("NineBell",message);
     }
     static PendingIntent alarm(Context c,String type,long when){
