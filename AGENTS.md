@@ -6,7 +6,7 @@
 
 ## 1. 项目架构速览
 
-- **包名**：`cn.local.ninebell`（应用名：`自动打卡`，界面主标题：`商大学子权威打卡`）
+- **包名**：`cn.local.ninebell`（应用名：`你的商大`，界面主标题：`商大学子权威打卡`）
 - **技术栈**：纯原生 Java + Android SDK（无 Gradle、无第三方依赖，构建脚本为 `安卓源码/build.ps1`）
 - **核心原理（务必理解，切勿盲改坐标点击）**：
   1. `Timer.java`：使用 `AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP, ...)` 每天 `21:00` 触发；开机/改时间/覆盖安装后自动重排。
@@ -46,16 +46,16 @@
 
 ### ① 安装或覆盖安装 APK
 ```bash
-adb install -r 自动打卡-v2.1.apk
+adb install -r 你的商大-v2.2.apk
 ```
 - **注意**：华为/小米/OPPO/vivo 通过 USB 安装时会弹出系统安全确认框（「风险提示 → 继续安装」），**请提示用户本人在手机上点击确认**，不要尝试绕过安全弹窗。
 - **签名冲突报错**（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）：说明手机里装过另一把私钥编译的同包名 APK；先提示用户确认，再卸载旧版 `adb uninstall cn.local.ninebell` 后重新安装。
 
 ### ② 检查无障碍服务是否已绑定且具备手势能力（最常见问题！）
 ```bash
-adb shell dumpsys accessibility | grep -E "label=自动打卡|Bound services|Enabled services"
+adb shell dumpsys accessibility | grep -E "label=你的商大|Bound services|Enabled services"
 ```
-- **正常状态**：`Bound services` 中必须包含 `Service[label=自动打卡, ..., capabilities=33, ...]`（`33 = 1(读取窗口) + 32(手势能力)`）。
+- **正常状态**：`Bound services` 中必须包含 `Service[label=你的商大, ..., capabilities=33, ...]`（`33 = 1(读取窗口) + 32(手势能力)`）。
 - **常见坑**：国产 ROM（尤其是华为 EMUI）覆盖安装 APK 后经常会自动关闭无障碍！
 - **通过 ADB 恢复（保留手机原有其他无障碍服务）**：
   1. 先查当前值：`adb shell settings get secure enabled_accessibility_services`

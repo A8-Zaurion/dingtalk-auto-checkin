@@ -47,7 +47,7 @@ public class Open extends Activity {
                 getSystemService(NotificationManager.class).cancel(21);
             }else if(!AttendanceService.begin(this,getIntent().getBooleanExtra("dry",false),getIntent().getBooleanExtra("screenOff",false))){
                 Timer.status(this,"钉钉已打开。请启用无障碍以执行打卡");
-                Timer.notice(this,"请在「自动打卡」启用无障碍，或打开钉钉手动打卡。");
+                Timer.notice(this,"请在「你的商大」启用无障碍，或打开钉钉手动打卡。");
             }
         }catch(RuntimeException ex){
             Timer.status(this,"未能启动，请检查钉钉");

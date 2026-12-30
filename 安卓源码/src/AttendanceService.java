@@ -204,7 +204,7 @@ public final class AttendanceService extends AccessibilityService {
         }
 
         // 2. 弹出结果通知（高优先级、锁屏可见）+ 悬浮弹窗卡片
-        final String noticeTitle = "自动打卡 · " + popupTitle;
+        final String noticeTitle = "你的商大 · " + popupTitle;
         final String bannerSub = popupMsg.startsWith("打卡失败，") ? popupMsg.substring(5) : popupMsg;
         handler.postDelayed(() -> {
             Timer.resultNotice(this, success, noticeTitle, popupMsg);

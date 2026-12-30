@@ -68,7 +68,7 @@ $pkg | Select-String "versionCode=|versionName=|lastUpdateTime=" | ForEach-Objec
 
 Write-Host "`n[3/5] 检查无障碍服务绑定状态..." -ForegroundColor Cyan
 $acc = & $adb shell dumpsys accessibility
-$bound = $acc | Select-String "label=自动打卡|cn\.local\.ninebell/\.AttendanceService" | Select-Object -First 3
+$bound = $acc | Select-String "label=你的商大|cn\.local\.ninebell/\.AttendanceService" | Select-Object -First 3
 if ($bound) {
     Write-Host "  正常：无障碍服务已绑定" -ForegroundColor Green
     $bound | ForEach-Object { Write-Host "  $($_.Line.Trim())" }
@@ -112,7 +112,7 @@ if ($alarm) {
     Write-Host "  已检测到系统闹钟记录：" -ForegroundColor Green
     $alarm | ForEach-Object { Write-Host "  $($_.Line.Trim())" }
 } else {
-    Write-Host "  未检测到定时闹钟，请打开手机上的「自动打卡」开启「每天定时打卡」开关。" -ForegroundColor Yellow
+    Write-Host "  未检测到定时闹钟，请打开手机上的「你的商大」开启「每天定时打卡」开关。" -ForegroundColor Yellow
 }
 
 Write-Host "`n诊断完成。如需查看实时运行日志，请执行：& `"$adb`" logcat -s NineBell" -ForegroundColor Cyan

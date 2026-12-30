@@ -386,7 +386,7 @@ public class Main extends Activity {
         addRow(list, true, "无障碍服务", "读取钉钉极速打卡结果",
                 accOk ? "已开启" : "去设置 ›", accOk ? cOk : cAccent,
                 accOk ? null : v -> new AlertDialog.Builder(this)
-                        .setTitle("开启自动打卡")
+                        .setTitle("开启你的商大")
                         .setMessage("开启无障碍后，只在定时触发后短时间读取钉钉极速打卡结果（弹窗和首页工作通知），不会盲点外勤或写原因页面。")
                         .setNegativeButton("取消", null)
                         .setPositiveButton("去设置", (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))

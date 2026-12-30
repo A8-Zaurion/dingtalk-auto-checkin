@@ -74,7 +74,7 @@ public class Timer extends BroadcastReceiver {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,"打卡进度",NotificationManager.IMPORTANCE_DEFAULT));
         Intent ui=new Intent(c,Open.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("manual",true);
         Notification n=new Notification.Builder(c,CHANNEL)
-              .setSmallIcon(R.drawable.small).setContentTitle("自动打卡 · 打开钉钉")
+              .setSmallIcon(R.drawable.small).setContentTitle("你的商大 · 打开钉钉")
               .setContentText(msg).setStyle(new Notification.BigTextStyle().bigText(msg))
               .setOnlyAlertOnce(true).setAutoCancel(true).setTimeoutAfter(3600000L)
               .setContentIntent(PendingIntent.getActivity(c,2,ui,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build();
@@ -91,7 +91,7 @@ public class Timer extends BroadcastReceiver {
         String msg="21:00 已到，请解锁手机后自动打开钉钉打卡（也可点此立即打开）。";
         Notification n=new Notification.Builder(c,RESULT_CHANNEL)
               .setSmallIcon(R.drawable.small)
-              .setContentTitle("自动打卡 · 等待解锁")
+              .setContentTitle("你的商大 · 等待解锁")
               .setContentText(msg)
               .setStyle(new Notification.BigTextStyle().bigText(msg))
               .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -135,7 +135,7 @@ public class Timer extends BroadcastReceiver {
             long age=now-i.getLongExtra("at",0L);
             if(age< -2000 || age>600000){
                 status(c,"定时已过，未自动打开");
-                resultNotice(c,false,"自动打卡 · 打卡失败","定时延迟未自动触发，请自行打开钉钉打卡");
+                resultNotice(c,false,"你的商大 · 打卡失败","定时延迟未自动触发，请自行打开钉钉打卡");
                 return;
             }
             prefs(c).edit().putLong("until",now+(TEST.equals(type)?60000L:600000L))
