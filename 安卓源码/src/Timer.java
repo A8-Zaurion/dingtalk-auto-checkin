@@ -2,11 +2,7 @@ package cn.local.ninebell;
 
 import android.app.*;
 import android.content.*;
-import android.media.AudioAttributes;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
-import android.media.RingtoneManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,7 +12,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class Timer extends BroadcastReceiver {
-    static final String PKG="com.alibaba.android.rimet", CHANNEL="ninebell", RESULT_CHANNEL="ninebell_heads_up";
+    static final String PKG="com.alibaba.android.rimet", CHANNEL="ninebell_silent", RESULT_CHANNEL="ninebell_banner_silent";
     static final String DAILY="daily", TEST="test", AGAIN="retry";
     static final Handler AUDIO_HANDLER = new Handler(Looper.getMainLooper());
     private static Runnable pendingRestore;
@@ -28,7 +24,7 @@ public class Timer extends BroadcastReceiver {
     static boolean exact(Context c){return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();}
     static String format(long t){return new SimpleDateFormat("MM月dd日 HH:mm:ss",Locale.CHINA).format(new Date(t));}
 
-    /** 21:00 触发前临时按用户设定比例调高媒体音量（让钉钉「极速打卡成功」语音与结果提示音都能听清），并在超时后自动恢复原音量。 */
+    /** 21:00 打开钉钉前临时调整手机系统媒体音量（STREAM_MUSIC），用于听清钉钉自带的「极速打卡成功」语音/音效；结束后自动恢复原音量。 */
     static void boostVolume(Context c, long autoRestoreMs){
         if(!soundEnabled(c)) return;
         int pct=soundLevel(c);
@@ -38,11 +34,13 @@ public class Timer extends BroadcastReceiver {
             if(am==null) return;
             int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             int cur=am.getStreamVolume(AudioManager.STREAM_MUSIC);
-            SharedPreferences p=prefs(c);
-            if(!p.contains("orig_vol")) p.edit().putInt("orig_vol",cur).commit();
             int target=Math.max(1, Math.min(max, Math.round(max * pct / 100f)));
-            if(cur<target) am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
-            Log.i("NineBell","音量已临时调整: "+cur+" -> "+Math.max(cur,target)+"/"+max+" ("+pct+"%)");
+            if(cur!=target){
+                SharedPreferences p=prefs(c);
+                if(!p.contains("orig_vol")) p.edit().putInt("orig_vol",cur).commit();
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                Log.i("NineBell","系统媒体音量已临时调整: "+cur+" -> "+target+"/"+max+" ("+pct+"%)");
+            }
             scheduleRestoreVolume(c.getApplicationContext(), autoRestoreMs);
         }catch(RuntimeException ex){
             Log.w("NineBell","boostVolume",ex);
@@ -68,40 +66,9 @@ public class Timer extends BroadcastReceiver {
             if(am!=null){
                 int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.min(orig, max), 0);
-                Log.i("NineBell","音量已恢复为原值: "+orig);
+                Log.i("NineBell","系统媒体音量已恢复为原值: "+orig);
             }
         }catch(RuntimeException ignored){}
-    }
-
-    /** 通过媒体通道播放系统提示铃声（可穿透免打扰静音，按用户设置的音量大小播放）。 */
-    static void playChime(Context c, boolean previewOnly){
-        if(!previewOnly && !soundEnabled(c)) return;
-        int pct=soundLevel(c);
-        if(pct<=0) return;
-        Context app=c.getApplicationContext();
-        try{
-            if(previewOnly) boostVolume(app, 3000L);
-            Uri uri=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            if(uri==null) uri=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if(uri==null) return;
-            MediaPlayer mp=new MediaPlayer();
-            mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build());
-            mp.setDataSource(app, uri);
-            float vol=Math.max(0.15f, Math.min(1f, pct/100f));
-            mp.setVolume(vol, vol);
-            mp.setOnCompletionListener(MediaPlayer::release);
-            mp.setOnErrorListener((m,w,e)->{ m.release(); return true; });
-            mp.prepare();
-            mp.start();
-            AUDIO_HANDLER.postDelayed(()->{
-                try{ if(mp.isPlaying()) mp.stop(); mp.release(); }catch(Exception ignored){}
-            }, 2500L);
-        }catch(Exception ex){
-            Log.w("NineBell","playChime",ex);
-        }
     }
 
     static void status(Context c,String message){
@@ -161,7 +128,9 @@ public class Timer extends BroadcastReceiver {
     }
     static void notice(Context c,String msg){
         NotificationManager nm=c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"打卡进度",NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel ch=new NotificationChannel(CHANNEL,"打卡进度（静音）",NotificationManager.IMPORTANCE_LOW);
+        ch.setSound(null,null);
+        nm.createNotificationChannel(ch);
         Intent ui=new Intent(c,Open.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("manual",true);
         Notification n=new Notification.Builder(c,CHANNEL)
               .setSmallIcon(R.drawable.small).setContentTitle("你的商大 · 打开钉钉")
@@ -188,11 +157,12 @@ public class Timer extends BroadcastReceiver {
         }
     }
 
-    /** 有密码锁屏等待解锁时的手机原生高优先级锁屏通知：解锁即自动跳转，点通知也可直接拉起解锁。 */
+    /** 有密码锁屏等待解锁时的手机原生静音高优先级锁屏通知：解锁即自动跳转，点通知也可直接拉起解锁。 */
     static void unlockNotice(Context c,boolean dry){
         NotificationManager nm=c.getSystemService(NotificationManager.class);
-        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡通知弹窗",NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡通知弹窗（静音）",NotificationManager.IMPORTANCE_HIGH);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.setSound(null,null);
         ch.enableVibration(true);
         nm.createNotificationChannel(ch);
         Intent ui=new Intent(c,Open.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -212,12 +182,13 @@ public class Timer extends BroadcastReceiver {
               .build();
         try{nm.notify(21,n);}catch(SecurityException ignored){}
     }
-    /** 手机自带高优先级系统通知（顶部横幅 + 锁屏卡片）：用于展示「打卡成功」或「打卡失败，不在学校请自行打卡」。 */
+    /** 手机自带高优先级静音通知（顶部横幅 + 锁屏卡片）：本软件不发声，仅展示结果。 */
     static void resultNotice(Context c,boolean success,String title,String msg){
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         nm.cancel(21);
-        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡通知弹窗",NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡通知弹窗（静音）",NotificationManager.IMPORTANCE_HIGH);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.setSound(null,null);
         ch.enableVibration(true);
         nm.createNotificationChannel(ch);
         Intent ui=success
@@ -270,8 +241,6 @@ public class Timer extends BroadcastReceiver {
             if(now+300000L<=until)schedule(c,AGAIN,now+300000L);
             if(!AGAIN.equals(type)){
                 wakeScreenBrief(c);
-                boostVolume(c, 16000L);
-                playChime(c, false);
             }
             return;
         }

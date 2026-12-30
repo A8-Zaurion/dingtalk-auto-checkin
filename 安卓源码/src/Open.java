@@ -73,16 +73,14 @@ public class Open extends Activity {
                         } catch (RuntimeException ignored) { }
                         Timer.resultNotice(app, true, "打卡成功（测试 · 无障碍已关）",
                                 "关后台仍可自动打开钉钉；因系统关闭了无障碍，无法自动核验与关屏。");
-                        Timer.playChime(app, false);
-                        Timer.scheduleRestoreVolume(app, 3000L);
+                        Timer.scheduleRestoreVolume(app, 1000L);
                     }, 3500L);
                 } else {
                     Timer.status(app, "已打开钉钉（无障碍被系统关闭，请听钉钉语音确认）");
                     Timer.AUDIO_HANDLER.postDelayed(() -> {
                         String warn = "钉钉已自动打开并触发极速打卡，但无障碍被系统关闭无法自动核验与关屏，请查看钉钉确认。";
                         Timer.resultNotice(app, true, "你的商大 · 已打开钉钉", warn);
-                        Timer.playChime(app, false);
-                        Timer.scheduleRestoreVolume(app, 3000L);
+                        Timer.scheduleRestoreVolume(app, 4000L);
                     }, 10000L);
                 }
             }

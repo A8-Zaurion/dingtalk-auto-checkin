@@ -191,12 +191,11 @@ public final class AttendanceService extends AccessibilityService {
             }, 300);
         }
 
-        // 2. 发送手机自带高优先级系统通知（顶部横幅 + 锁屏通知卡片）+ 播放提示音并在播完后恢复原音量
+        // 2. 发送手机自带静音通知（顶部横幅 + 锁屏通知卡片），并在钉钉播完语音后自动恢复系统原音量
         final String noticeTitle = "你的商大 · " + popupTitle;
         handler.postDelayed(() -> {
             Timer.resultNotice(this, success, noticeTitle, popupMsg);
-            Timer.playChime(this, false);
-            Timer.scheduleRestoreVolume(this, 3000L);
+            Timer.scheduleRestoreVolume(this, 4500L);
         }, 450);
 
         // 3. 若触发前手机是息屏状态，自动息屏锁屏（锁屏上保留原生系统通知卡片）

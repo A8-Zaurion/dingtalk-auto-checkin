@@ -153,8 +153,8 @@ public class Main extends Activity {
         String[][] items = {
                 {"1", "开权限", "打开定时与上方权限，钉钉开「极速打卡」"},
                 {"2", "后台加锁", "多任务下拉加锁不要划掉，防华为等系统关无障碍"},
-                {"3", "自动响铃", "21:00 按设定音量开声，打卡后自动恢复原音量"},
-                {"4", "密码锁", "系统禁止绕过密码锁；到点亮屏发系统通知并响铃，1 小时内解锁即跳转"}
+                {"3", "系统音量", "21:00 临时调高系统媒体音量听钉钉语音，打完自动恢复"},
+                {"4", "密码锁", "系统禁止绕过密码锁；到点亮屏发系统通知，1 小时内解锁即跳转"}
         };
         for (int i = 0; i < items.length; i++) {
             LinearLayout r = new LinearLayout(this);
@@ -383,8 +383,8 @@ public class Main extends Activity {
         soundTop.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout soundTitleCol = new LinearLayout(this);
         soundTitleCol.setOrientation(LinearLayout.VERTICAL);
-        soundTitleCol.addView(text("21:00 自动开声音与提示音", 14, cInk, true));
-        TextView soundSub = text("让钉钉「打卡成功」语音与提示铃声可听见，用完恢复原音量", 11, cSub, false);
+        soundTitleCol.addView(text("21:00 临时调高系统媒体音量", 14, cInk, true));
+        TextView soundSub = text("专为听清钉钉自带「打卡成功」语音，本软件不发声，打完自动恢复", 11, cSub, false);
         LinearLayout.LayoutParams ssubLp = new LinearLayout.LayoutParams(-1, -2);
         ssubLp.topMargin = dp(2);
         soundTitleCol.addView(soundSub, ssubLp);
