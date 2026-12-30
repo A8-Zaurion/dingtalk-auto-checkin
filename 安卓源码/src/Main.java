@@ -154,7 +154,7 @@ public class Main extends Activity {
                 {"1", "开权限", "打开定时与上方权限，钉钉开「极速打卡」"},
                 {"2", "可关后台", "配好可直接划掉后台，到点自动唤醒"},
                 {"3", "自动弹窗", "校内成功弹提醒（息屏自动关屏），不在校弹失败"},
-                {"4", "密码锁", "到点发提醒，10 分钟内一解锁即打卡"}
+                {"4", "密码锁", "到点亮屏弹解锁，1 小时内一解锁即跳转打卡"}
         };
         for (int i = 0; i < items.length; i++) {
             LinearLayout r = new LinearLayout(this);
@@ -421,7 +421,7 @@ public class Main extends Activity {
 
         boolean secure = getSystemService(KeyguardManager.class).isDeviceSecure();
         addRow(list, false, "锁屏状态",
-                secure ? "已设密码锁，10 分钟内一解锁即触发" : "无密码锁，息屏到点自动唤醒并关屏",
+                secure ? "已设密码锁，到点亮屏弹解锁，1 小时内解锁即跳转" : "无密码锁，息屏到点自动唤醒并关屏",
                 secure ? "有密码" : "无密码", cSub, null);
 
         // 4. Clean 3-button bottom bar: 使用指导 | 最近记录 | 10 秒测试

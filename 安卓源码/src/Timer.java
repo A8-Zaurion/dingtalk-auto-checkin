@@ -87,8 +87,8 @@ public class Timer extends BroadcastReceiver {
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
         Intent ui=new Intent(c,Open.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra("dry",dry).putExtra("screenOff",false);
-        String msg="21:00 已到，请解锁手机后自动打开钉钉打卡（也可点此立即打开）。";
+                .putExtra("dry",dry).putExtra("screenOff",false).putExtra("unlockPrompt",true);
+        String msg="21:00 已到，请解锁手机后自动跳转钉钉打卡（1 小时内解锁均有效，也可点此立即解锁）。";
         Notification n=new Notification.Builder(c,RESULT_CHANNEL)
               .setSmallIcon(R.drawable.small)
               .setContentTitle("你的商大 · 等待解锁")
@@ -133,12 +133,12 @@ public class Timer extends BroadcastReceiver {
                 daily(c);
             }
             long age=now-i.getLongExtra("at",0L);
-            if(age< -2000 || age>600000){
+            if(age< -2000 || age>3600000L){
                 status(c,"定时已过，未自动打开");
-                resultNotice(c,false,"你的商大 · 打卡失败","定时延迟未自动触发，请自行打开钉钉打卡");
+                resultNotice(c,false,"你的商大 · 打卡失败","定时延迟超过 1 小时未自动触发，请自行打开钉钉打卡");
                 return;
             }
-            prefs(c).edit().putLong("until",now+(TEST.equals(type)?60000L:600000L))
+            prefs(c).edit().putLong("until",now+(TEST.equals(type)?120000L:3600000L))
                 .putBoolean("wait_dry",TEST.equals(type)).commit();
         }else if(AGAIN.equals(type)){
             if(now>prefs(c).getLong("until",0))return;
@@ -152,9 +152,20 @@ public class Timer extends BroadcastReceiver {
         status(c,isDry?"测试定时已触发":"定时已触发");
         KeyguardManager k=c.getSystemService(KeyguardManager.class);
         if(k.isKeyguardLocked() && k.isDeviceSecure()){
-            status(c,"等待解锁");
+            status(c,"等待解锁（1 小时内解锁即跳转打卡）");
             unlockNotice(c,isDry);
-            if(now+45000L<=prefs(c).getLong("until",0))schedule(c,AGAIN,now+45000L);
+            long until=prefs(c).getLong("until",0);
+            if(now+300000L<=until)schedule(c,AGAIN,now+300000L);
+            // 首次到点直接亮屏弹窗并唤起系统解锁框；后续后台保底轮询不再反复亮屏打扰
+            if(!AGAIN.equals(type)){
+                try{
+                    c.startActivity(new Intent(c,Open.class)
+                        .putExtra("dry",isDry)
+                        .putExtra("screenOff",false)
+                        .putExtra("unlockPrompt",true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                }catch(RuntimeException ignored){}
+            }
             return;
         }
         notice(c,"正在唤醒钉钉执行极速打卡…");
