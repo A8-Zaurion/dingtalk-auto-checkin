@@ -154,7 +154,7 @@ public class Main extends Activity {
                 {"1", "开权限", "打开定时与上方权限，钉钉开「极速打卡」"},
                 {"2", "后台加锁", "多任务下拉加锁不要划掉，防华为等系统关无障碍"},
                 {"3", "自动响铃", "21:00 按设定音量开声，打卡后自动恢复原音量"},
-                {"4", "密码锁", "系统禁止绕过密码锁；到点响铃弹解锁，1 小时内解锁即跳转"}
+                {"4", "密码锁", "系统禁止绕过密码锁；到点亮屏发系统通知并响铃，1 小时内解锁即跳转"}
         };
         for (int i = 0; i < items.length; i++) {
             LinearLayout r = new LinearLayout(this);
@@ -227,7 +227,7 @@ public class Main extends Activity {
     private void showTestDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("10 秒后功能测试")
-                .setMessage("点「开始 10 秒测试」后，请按电源键熄屏（也可保持亮屏）。\n\n10 秒后应用会自动唤醒打开钉钉，完成后退回/自动关屏并弹出「打卡成功（测试）」提醒。\n\n测试不会真实打卡，也不影响每天 21:00 定时；正式 21:00 按真实成功或失败弹窗。")
+                .setMessage("点「开始 10 秒测试」后，请按电源键熄屏（也可保持亮屏）。\n\n10 秒后应用会自动唤醒打开钉钉，完成后退回/自动关屏并弹出手机自带系统通知提醒。\n\n测试不会真实打卡，也不影响每天 21:00 定时；正式 21:00 按真实成功或失败通知。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("开始 10 秒测试", (d, w) -> {
                     Timer.schedule(this, Timer.TEST, System.currentTimeMillis() + 10000);
@@ -449,7 +449,7 @@ public class Main extends Activity {
                         .show());
 
         boolean overlayOk = Settings.canDrawOverlays(this);
-        addRow(list, false, "悬浮窗与后台弹窗", "到点唤醒并弹出打卡提示",
+        addRow(list, false, "悬浮窗与后台弹窗", "允许后台到点自动拉起钉钉",
                 overlayOk ? "已开启" : "去设置 ›", overlayOk ? cOk : cAccent,
                 overlayOk ? null : v -> settings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
 
@@ -477,7 +477,7 @@ public class Main extends Activity {
 
         boolean secure = getSystemService(KeyguardManager.class).isDeviceSecure();
         addRow(list, false, "锁屏状态",
-                secure ? "已设密码锁，到点亮屏弹解锁，1 小时内解锁即跳转" : "无密码锁，息屏到点自动唤醒并关屏",
+                secure ? "已设密码锁，到点亮屏发系统通知，1 小时内解锁即跳转" : "无密码锁，息屏到点自动唤醒并关屏",
                 secure ? "有密码" : "无密码", cSub, null);
 
         // 4. Clean 3-button bottom bar: 使用指导 | 最近记录 | 10 秒测试

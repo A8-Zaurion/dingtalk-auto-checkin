@@ -10,12 +10,12 @@
 - **技术栈**：纯原生 Java + Android SDK（无 Gradle、无第三方依赖，构建脚本为 `安卓源码/build.ps1`）
 - **核心原理（务必理解，切勿盲改坐标点击）**：
   1. `Timer.java`：使用 `AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP, ...)` 每天 `21:00` 触发；开机/改时间/覆盖安装后自动重排。v2.4 起支持「21:00 自动开声音与提示音」（滑块 0%–100%），到点临时调高媒体音量（`STREAM_MUSIC`）让钉钉语音和结果铃声穿透静音/免打扰，结束后自动恢复原音量。
-  2. `Open.java`：唤醒屏幕、解除无密码锁屏后拉起钉钉（`com.alibaba.android.rimet`）。有安全密码锁屏时，到点直接亮屏弹窗、播报提示音并调用 `requestDismissKeyguard` 唤起系统解锁框，解锁瞬间即跳转钉钉；若未当场解锁，由 `AttendanceService` 监听 `ACTION_USER_PRESENT` 在 **1 小时内（21:00~22:00）** 一解锁即刻跳转打卡。若触发时无障碍被系统关闭，也会强弹窗+悬浮警告+铃声提醒用户。
+  2. `Open.java`：透明短时桥接页，唤醒屏幕、解除无密码锁屏后拉起钉钉（`com.alibaba.android.rimet`）。有安全密码锁屏时，由 `Timer.java` 亮屏并发送手机原生高优先级锁屏通知 + 提示音（不弹自定义全屏页），解锁或点通知即刻跳转钉钉，且由 `AttendanceService` 监听 `ACTION_USER_PRESENT` 在 **1 小时内（21:00~22:00）** 一解锁即刻跳转打卡。
   3. `AttendanceService.java`：依赖钉钉内置的 **「极速打卡」** 功能（从后台打开钉钉后，钉钉自行定位并在考勤范围内打卡；范围外自动终止，绝不盲点外勤按钮）。无障碍服务负责：
      - 监听钉钉通知/弹窗中的 `(极速|上班|下班)?打卡成功`；
      - 核验钉钉首页「消息」列表「工作通知」中的 `考勤打卡[:：]\s*(\d{1,2})[:：](\d{2}).*成功`；
      - 若 16 秒未检测到成功，自动回桌面再拉起钉钉重试一次；
-     - 原本亮屏时自动退出钉钉并弹出悬浮提示卡片；原本息屏时自动锁屏关屏（`GLOBAL_ACTION_LOCK_SCREEN`），并在下次解锁时穿透免打扰弹出结果卡片。
+     - 原本亮屏时自动退出钉钉并发送手机自带高优先级通知横幅；原本息屏时发送锁屏通知卡片并自动锁屏关屏（`GLOBAL_ACTION_LOCK_SCREEN`）。
   4. `SplashView.java` / `Main.java`：纯原生 Canvas 碎裂开场动效与自适应浅色/深色主界面。
 
 ---
@@ -46,7 +46,7 @@
 
 ### ① 安装或覆盖安装 APK
 ```bash
-adb install -r 你的商大-v2.4.apk
+adb install -r 你的商大-v2.5.apk
 ```
 - **注意**：华为/小米/OPPO/vivo 通过 USB 安装时会弹出系统安全确认框（「风险提示 → 继续安装」），**请提示用户本人在手机上点击确认**，不要尝试绕过安全弹窗。
 - **签名冲突报错**（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）：说明手机里装过另一把私钥编译的同包名 APK；先提示用户确认，再卸载旧版 `adb uninstall cn.local.ninebell` 后重新安装。

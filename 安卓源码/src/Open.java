@@ -2,18 +2,14 @@ package cn.local.ninebell;
 
 import android.app.*;
 import android.content.*;
-import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.view.*;
-import android.widget.*;
 
+/** 透明短时唤醒桥接页：无自定义界面，仅负责亮屏、拉起系统解锁或直接跳转钉钉。 */
 public class Open extends Activity {
     boolean done = false;
     boolean dismissRequested = false;
     Handler h = new Handler(Looper.getMainLooper());
-
-    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -21,69 +17,12 @@ public class Open extends Activity {
         setTurnScreenOn(true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        boolean unlockPrompt = getIntent().getBooleanExtra("unlockPrompt", false);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(28), dp(28), dp(28), dp(28));
-        root.setBackgroundColor(0xFFF3F4F6);
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(24), dp(26), dp(24), dp(24));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(22));
-        bg.setColor(Color.WHITE);
-        card.setBackground(bg);
-
-        TextView title = new TextView(this);
-        title.setText(unlockPrompt ? "21:00 打卡时间已到" : "正在打开钉钉…");
-        title.setTextSize(20);
-        title.setTextColor(0xFF111827);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        title.setGravity(Gravity.CENTER);
-        card.addView(title);
-
-        if (unlockPrompt) {
-            TextView sub = new TextView(this);
-            sub.setText("请解锁手机，解锁后将自动跳转钉钉完成打卡（1 小时内解锁均有效）");
-            sub.setTextSize(13.5f);
-            sub.setTextColor(0xFF6B7280);
-            sub.setGravity(Gravity.CENTER);
-            sub.setLineSpacing(dp(3), 1f);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-            slp.topMargin = dp(10);
-            card.addView(sub, slp);
-
-            TextView btn = new TextView(this);
-            btn.setText("立即解锁并打开钉钉");
-            btn.setTextSize(15);
-            btn.setTextColor(Color.WHITE);
-            btn.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            btn.setGravity(Gravity.CENTER);
-            btn.setPadding(dp(20), dp(13), dp(20), dp(13));
-            GradientDrawable bbg = new GradientDrawable();
-            bbg.setCornerRadius(dp(12));
-            bbg.setColor(0xFF111827);
-            btn.setBackground(bbg);
-            btn.setOnClickListener(v -> triggerDismissKeyguard());
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
-            blp.topMargin = dp(18);
-            card.addView(btn, blp);
-        }
-
-        root.addView(card, new LinearLayout.LayoutParams(-1, -2));
-        setContentView(root);
-
-        // 带密码锁弹窗给 15 秒等待输入密码/指纹，未操作则退出省电，后续 1 小时内解锁仍会自动跳转
-        long timeoutMs = unlockPrompt ? 15000L : 6000L;
         h.postDelayed(() -> {
             if (!done) {
-                Timer.status(this, unlockPrompt ? "等待解锁（1 小时内解锁即自动打卡）" : "请解锁并点通知打开");
+                Timer.status(this, "等待解锁（1 小时内解锁即自动打卡）");
                 finish();
             }
-        }, timeoutMs);
+        }, 12000L);
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -93,24 +32,17 @@ public class Open extends Activity {
         if (!k.isKeyguardLocked()) { launch(); return; }
         if (!dismissRequested) {
             dismissRequested = true;
-            triggerDismissKeyguard();
+            k.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+                @Override public void onDismissSucceeded() { launch(); }
+                @Override public void onDismissCancelled() {
+                    Timer.status(Open.this, "等待解锁（1 小时内解锁即自动打卡）");
+                    finish();
+                }
+                @Override public void onDismissError() {
+                    if (!k.isKeyguardLocked()) launch();
+                }
+            });
         }
-    }
-
-    private void triggerDismissKeyguard() {
-        KeyguardManager k = getSystemService(KeyguardManager.class);
-        if (!k.isKeyguardLocked()) { launch(); return; }
-        // 无论是无密码锁还是有密码/指纹锁，均拉起系统解锁框；解锁成功立刻自动跳转钉钉
-        k.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
-            @Override public void onDismissSucceeded() { launch(); }
-            @Override public void onDismissCancelled() {
-                Timer.status(Open.this, "等待解锁（1 小时内解锁即自动打卡）");
-                finish();
-            }
-            @Override public void onDismissError() {
-                if (!k.isKeyguardLocked()) launch();
-            }
-        });
     }
 
     void launch() {
@@ -120,7 +52,6 @@ public class Open extends Activity {
         Intent d = getPackageManager().getLaunchIntentForPackage(Timer.PKG);
         try {
             if (d == null) throw new ActivityNotFoundException();
-            // 按用户设定临时调高媒体音量，确保听得清钉钉自带「极速打卡成功」语音与结果提示音（最多 48 秒自动恢复）
             if (!getIntent().getBooleanExtra("manual", false)) {
                 Timer.boostVolume(this, 48000L);
             }
@@ -141,11 +72,9 @@ public class Open extends Activity {
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                         } catch (RuntimeException ignored) { }
                         Timer.resultNotice(app, true, "打卡成功（测试 · 无障碍已关）",
-                                "关后台仍可自动打开钉钉；但划掉后台导致系统关了无障碍，无法自动核验与关屏。");
+                                "关后台仍可自动打开钉钉；因系统关闭了无障碍，无法自动核验与关屏。");
                         Timer.playChime(app, false);
                         Timer.scheduleRestoreVolume(app, 3000L);
-                        AttendanceService.showOverlayAlert(app, true, "测试已打开钉钉",
-                                "关后台也能触发，但无障碍被系统关闭（无法自动核验/关屏）", 5500L);
                     }, 3500L);
                 } else {
                     Timer.status(app, "已打开钉钉（无障碍被系统关闭，请听钉钉语音确认）");
@@ -154,8 +83,6 @@ public class Open extends Activity {
                         Timer.resultNotice(app, true, "你的商大 · 已打开钉钉", warn);
                         Timer.playChime(app, false);
                         Timer.scheduleRestoreVolume(app, 3000L);
-                        AttendanceService.showOverlayAlert(app, true, "已自动打开钉钉",
-                                "极速打卡已触发（无障碍已关，无法自动核验与关屏）", 5500L);
                     }, 10000L);
                 }
             }

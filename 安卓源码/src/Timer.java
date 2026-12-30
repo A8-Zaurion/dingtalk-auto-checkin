@@ -16,7 +16,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class Timer extends BroadcastReceiver {
-    static final String PKG="com.alibaba.android.rimet", CHANNEL="ninebell", RESULT_CHANNEL="ninebell_result";
+    static final String PKG="com.alibaba.android.rimet", CHANNEL="ninebell", RESULT_CHANNEL="ninebell_heads_up";
     static final String DAILY="daily", TEST="test", AGAIN="retry";
     static final Handler AUDIO_HANDLER = new Handler(Looper.getMainLooper());
     private static Runnable pendingRestore;
@@ -170,20 +170,40 @@ public class Timer extends BroadcastReceiver {
               .setContentIntent(PendingIntent.getActivity(c,2,ui,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build();
         try{nm.notify(21,n);}catch(SecurityException ignored){}
     }
-    /** 有密码锁屏等待解锁时的高优先级提醒：点此通知会走自动核验与结果弹窗流程。 */
+    /** 点亮原生锁屏界面，让用户直接看到手机自带锁屏通知卡片（不弹任何自定义全屏页）。 */
+    @SuppressWarnings("deprecation")
+    static void wakeScreenBrief(Context c){
+        try{
+            PowerManager pm=c.getSystemService(PowerManager.class);
+            if(pm!=null && !pm.isInteractive()){
+                PowerManager.WakeLock wl=pm.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                                | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                                | PowerManager.ON_AFTER_RELEASE,
+                        "ninebell:wake");
+                wl.acquire(5000L);
+            }
+        }catch(RuntimeException ex){
+            Log.w("NineBell","wakeScreenBrief",ex);
+        }
+    }
+
+    /** 有密码锁屏等待解锁时的手机原生高优先级锁屏通知：解锁即自动跳转，点通知也可直接拉起解锁。 */
     static void unlockNotice(Context c,boolean dry){
         NotificationManager nm=c.getSystemService(NotificationManager.class);
-        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡结果弹窗",NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡通知弹窗",NotificationManager.IMPORTANCE_HIGH);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.enableVibration(true);
         nm.createNotificationChannel(ch);
         Intent ui=new Intent(c,Open.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra("dry",dry).putExtra("screenOff",false).putExtra("unlockPrompt",true);
-        String msg="21:00 已到，请解锁手机后自动跳转钉钉打卡（1 小时内解锁均有效，也可点此立即解锁）。";
+                .putExtra("dry",dry).putExtra("screenOff",false);
+        String msg="解锁手机即自动跳转钉钉打卡（1 小时内有效），也可点此立即解锁。";
         Notification n=new Notification.Builder(c,RESULT_CHANNEL)
               .setSmallIcon(R.drawable.small)
-              .setContentTitle("你的商大 · 等待解锁")
+              .setContentTitle("21:00 打卡时间已到")
               .setContentText(msg)
               .setStyle(new Notification.BigTextStyle().bigText(msg))
+              .setCategory(Notification.CATEGORY_REMINDER)
               .setVisibility(Notification.VISIBILITY_PUBLIC)
               .setOnlyAlertOnce(true)
               .setAutoCancel(true)
@@ -192,12 +212,13 @@ public class Timer extends BroadcastReceiver {
               .build();
         try{nm.notify(21,n);}catch(SecurityException ignored){}
     }
-    /** 高优先级结果通知（锁屏可见、横幅弹出）：用于展示「打卡成功」或「打卡失败，不在学校请自行打卡」。 */
+    /** 手机自带高优先级系统通知（顶部横幅 + 锁屏卡片）：用于展示「打卡成功」或「打卡失败，不在学校请自行打卡」。 */
     static void resultNotice(Context c,boolean success,String title,String msg){
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         nm.cancel(21);
-        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡结果弹窗",NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch=new NotificationChannel(RESULT_CHANNEL,"打卡通知弹窗",NotificationManager.IMPORTANCE_HIGH);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.enableVibration(true);
         nm.createNotificationChannel(ch);
         Intent ui=success
                 ? new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -207,6 +228,7 @@ public class Timer extends BroadcastReceiver {
               .setContentTitle(title)
               .setContentText(msg)
               .setStyle(new Notification.BigTextStyle().bigText(msg))
+              .setCategory(Notification.CATEGORY_REMINDER)
               .setVisibility(Notification.VISIBILITY_PUBLIC)
               .setAutoCancel(true)
               .setTimeoutAfter(success ? 14400000L : 7200000L)
@@ -242,20 +264,14 @@ public class Timer extends BroadcastReceiver {
         status(c,isDry?"测试定时已触发":"定时已触发");
         KeyguardManager k=c.getSystemService(KeyguardManager.class);
         if(k.isKeyguardLocked() && k.isDeviceSecure()){
-            status(c,"等待解锁（1 小时内解锁即跳转打卡）");
+            status(c,"等待解锁（已发手机原生锁屏通知，1 小时内解锁即跳转）");
             unlockNotice(c,isDry);
             long until=prefs(c).getLong("until",0);
             if(now+300000L<=until)schedule(c,AGAIN,now+300000L);
             if(!AGAIN.equals(type)){
+                wakeScreenBrief(c);
                 boostVolume(c, 16000L);
                 playChime(c, false);
-                try{
-                    c.startActivity(new Intent(c,Open.class)
-                        .putExtra("dry",isDry)
-                        .putExtra("screenOff",false)
-                        .putExtra("unlockPrompt",true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
-                }catch(RuntimeException ignored){}
             }
             return;
         }

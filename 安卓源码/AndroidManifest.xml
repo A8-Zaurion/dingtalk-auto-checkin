@@ -1,10 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.local.ninebell" android:versionCode="17" android:versionName="2.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.local.ninebell" android:versionCode="18" android:versionName="2.5">
     <uses-sdk android:minSdkVersion="27" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="com.huawei.permission.POPUP_BACKGROUND_WINDOW"/>
     <queries><package android:name="com.alibaba.android.rimet"/></queries>
     <application android:label="你的商大" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -14,7 +15,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".Open" android:excludeFromRecents="true" android:taskAffinity="cn.local.ninebell.launch" android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
+        <activity android:name=".Open" android:excludeFromRecents="true" android:taskAffinity="cn.local.ninebell.launch" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <service android:name=".AttendanceService" android:label="你的商大" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/attendance_service"/>
