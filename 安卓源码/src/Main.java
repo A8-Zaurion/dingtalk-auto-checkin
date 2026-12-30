@@ -152,9 +152,9 @@ public class Main extends Activity {
         box.setPadding(dp(22), dp(14), dp(22), dp(4));
         String[][] items = {
                 {"1", "开权限", "打开定时与上方权限，钉钉开「极速打卡」"},
-                {"2", "可关后台", "配好可直接划掉后台，到点自动唤醒"},
-                {"3", "自动弹窗", "校内成功弹提醒（息屏自动关屏），不在校弹失败"},
-                {"4", "密码锁", "到点亮屏弹解锁，1 小时内一解锁即跳转打卡"}
+                {"2", "后台加锁", "多任务下拉加锁不要划掉，防华为等系统关无障碍"},
+                {"3", "自动响铃", "21:00 按设定音量开声，打卡后自动恢复原音量"},
+                {"4", "密码锁", "系统禁止绕过密码锁；到点响铃弹解锁，1 小时内解锁即跳转"}
         };
         for (int i = 0; i < items.length; i++) {
             LinearLayout r = new LinearLayout(this);
@@ -370,9 +370,70 @@ public class Main extends Activity {
         schedFoot.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams sfLp = new LinearLayout.LayoutParams(-1, -2);
         sfLp.topMargin = dp(12);
-        schedFoot.addView(text("可划掉后台 · 亮屏退回 · 息屏关屏", 12, cSub, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        schedFoot.addView(text("建议后台加锁防掉无障碍 · 亮屏退回 · 息屏关屏", 12, cSub, false), new LinearLayout.LayoutParams(0, -2, 1f));
         schedFoot.addView(text(on ? "运行中" : "已暂停", 12, on ? cOk : cMuted, true));
         sched.addView(schedFoot, sfLp);
+
+        // 2.5 Sound & Volume Control Card (opens volume at 21:00 for DingTalk voice & result chime, then restores!)
+        boolean soundOn = Timer.soundEnabled(this);
+        int level = Timer.soundLevel(this);
+        LinearLayout soundCard = card(root, 18, 14, 12);
+        LinearLayout soundTop = new LinearLayout(this);
+        soundTop.setOrientation(LinearLayout.HORIZONTAL);
+        soundTop.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout soundTitleCol = new LinearLayout(this);
+        soundTitleCol.setOrientation(LinearLayout.VERTICAL);
+        soundTitleCol.addView(text("21:00 自动开声音与提示音", 14, cInk, true));
+        TextView soundSub = text("让钉钉「打卡成功」语音与提示铃声可听见，用完恢复原音量", 11, cSub, false);
+        LinearLayout.LayoutParams ssubLp = new LinearLayout.LayoutParams(-1, -2);
+        ssubLp.topMargin = dp(2);
+        soundTitleCol.addView(soundSub, ssubLp);
+        soundTop.addView(soundTitleCol, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        Switch soundSw = new Switch(this);
+        soundSw.setChecked(soundOn);
+        soundSw.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
+        soundSw.setTrackTintList(ColorStateList.valueOf(soundOn ? cAccent : cDiv));
+        soundSw.setOnCheckedChangeListener((v, b) -> {
+            Timer.prefs(this).edit().putBoolean("sound_on", b).commit();
+            draw();
+        });
+        soundTop.addView(soundSw);
+        soundCard.addView(soundTop);
+
+        if (soundOn) {
+            LinearLayout volRow = new LinearLayout(this);
+            volRow.setOrientation(LinearLayout.HORIZONTAL);
+            volRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams vrLp = new LinearLayout.LayoutParams(-1, -2);
+            vrLp.topMargin = dp(10);
+
+            TextView pctTv = text(level + "%", 12, cInk, true);
+            pctTv.setMinWidth(dp(38));
+            volRow.addView(pctTv);
+
+            SeekBar bar = new SeekBar(this);
+            bar.setMax(100);
+            bar.setProgress(level);
+            bar.setThumbTintList(ColorStateList.valueOf(cAccent));
+            bar.setProgressTintList(ColorStateList.valueOf(cAccent));
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                    pctTv.setText(p + "%");
+                }
+                @Override public void onStartTrackingTouch(SeekBar sb) { }
+                @Override public void onStopTrackingTouch(SeekBar sb) {
+                    Timer.prefs(Main.this).edit().putInt("sound_level", sb.getProgress()).apply();
+                }
+            });
+            volRow.addView(bar, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            TextView previewBtn = text("试听", 12, cAccent, true);
+            previewBtn.setPadding(dp(10), dp(6), dp(6), dp(6));
+            previewBtn.setOnClickListener(v -> Timer.playChime(this, true));
+            volRow.addView(previewBtn);
+            soundCard.addView(volRow, vrLp);
+        }
 
         // 3. Permissions & System Status Section
         TextView secTitle = text("权限与状态", 13, cSub, true);

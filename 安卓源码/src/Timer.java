@@ -2,7 +2,14 @@ package cn.local.ninebell;
 
 import android.app.*;
 import android.content.*;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 import java.text.SimpleDateFormat;
@@ -11,10 +18,92 @@ import java.util.*;
 public class Timer extends BroadcastReceiver {
     static final String PKG="com.alibaba.android.rimet", CHANNEL="ninebell", RESULT_CHANNEL="ninebell_result";
     static final String DAILY="daily", TEST="test", AGAIN="retry";
+    private static final Handler AUDIO_HANDLER = new Handler(Looper.getMainLooper());
+    private static Runnable pendingRestore;
+
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("ninebell",0);}
     static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false);}
+    static boolean soundEnabled(Context c){return prefs(c).getBoolean("sound_on",true);}
+    static int soundLevel(Context c){return prefs(c).getInt("sound_level",70);}
     static boolean exact(Context c){return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();}
     static String format(long t){return new SimpleDateFormat("MM月dd日 HH:mm:ss",Locale.CHINA).format(new Date(t));}
+
+    /** 21:00 触发前临时按用户设定比例调高媒体音量（让钉钉「极速打卡成功」语音与结果提示音都能听清），并在超时后自动恢复原音量。 */
+    static void boostVolume(Context c, long autoRestoreMs){
+        if(!soundEnabled(c)) return;
+        int pct=soundLevel(c);
+        if(pct<=0) return;
+        try{
+            AudioManager am=c.getSystemService(AudioManager.class);
+            if(am==null) return;
+            int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int cur=am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            SharedPreferences p=prefs(c);
+            if(!p.contains("orig_vol")) p.edit().putInt("orig_vol",cur).commit();
+            int target=Math.max(1, Math.min(max, Math.round(max * pct / 100f)));
+            if(cur<target) am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+            Log.i("NineBell","音量已临时调整: "+cur+" -> "+Math.max(cur,target)+"/"+max+" ("+pct+"%)");
+            scheduleRestoreVolume(c.getApplicationContext(), autoRestoreMs);
+        }catch(RuntimeException ex){
+            Log.w("NineBell","boostVolume",ex);
+        }
+    }
+
+    static void scheduleRestoreVolume(Context c, long delayMs){
+        if(pendingRestore!=null) AUDIO_HANDLER.removeCallbacks(pendingRestore);
+        Context app=c.getApplicationContext();
+        pendingRestore=()->restoreVolume(app);
+        AUDIO_HANDLER.postDelayed(pendingRestore, delayMs);
+    }
+
+    static void restoreVolume(Context c){
+        if(pendingRestore!=null){ AUDIO_HANDLER.removeCallbacks(pendingRestore); pendingRestore=null; }
+        SharedPreferences p=prefs(c);
+        if(!p.contains("orig_vol")) return;
+        int orig=p.getInt("orig_vol",-1);
+        p.edit().remove("orig_vol").apply();
+        if(orig<0) return;
+        try{
+            AudioManager am=c.getSystemService(AudioManager.class);
+            if(am!=null){
+                int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.min(orig, max), 0);
+                Log.i("NineBell","音量已恢复为原值: "+orig);
+            }
+        }catch(RuntimeException ignored){}
+    }
+
+    /** 通过媒体通道播放系统提示铃声（可穿透免打扰静音，按用户设置的音量大小播放）。 */
+    static void playChime(Context c, boolean previewOnly){
+        if(!previewOnly && !soundEnabled(c)) return;
+        int pct=soundLevel(c);
+        if(pct<=0) return;
+        Context app=c.getApplicationContext();
+        try{
+            if(previewOnly) boostVolume(app, 3000L);
+            Uri uri=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            if(uri==null) uri=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if(uri==null) return;
+            MediaPlayer mp=new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build());
+            mp.setDataSource(app, uri);
+            float vol=Math.max(0.15f, Math.min(1f, pct/100f));
+            mp.setVolume(vol, vol);
+            mp.setOnCompletionListener(MediaPlayer::release);
+            mp.setOnErrorListener((m,w,e)->{ m.release(); return true; });
+            mp.prepare();
+            mp.start();
+            AUDIO_HANDLER.postDelayed(()->{
+                try{ if(mp.isPlaying()) mp.stop(); mp.release(); }catch(Exception ignored){}
+            }, 2500L);
+        }catch(Exception ex){
+            Log.w("NineBell","playChime",ex);
+        }
+    }
+
     static void status(Context c,String message){
         String entry=format(System.currentTimeMillis())+"   "+message;
         SharedPreferences p=prefs(c);
@@ -66,6 +155,7 @@ public class Timer extends BroadcastReceiver {
     static void stop(Context c){
         AttendanceService.cancel();
         stopRetry(c);
+        restoreVolume(c);
         c.getSystemService(AlarmManager.class).cancel(alarm(c,TEST,0));
         c.getSystemService(NotificationManager.class).cancelAll();
     }
@@ -156,8 +246,9 @@ public class Timer extends BroadcastReceiver {
             unlockNotice(c,isDry);
             long until=prefs(c).getLong("until",0);
             if(now+300000L<=until)schedule(c,AGAIN,now+300000L);
-            // 首次到点直接亮屏弹窗并唤起系统解锁框；后续后台保底轮询不再反复亮屏打扰
             if(!AGAIN.equals(type)){
+                boostVolume(c, 16000L);
+                playChime(c, false);
                 try{
                     c.startActivity(new Intent(c,Open.class)
                         .putExtra("dry",isDry)

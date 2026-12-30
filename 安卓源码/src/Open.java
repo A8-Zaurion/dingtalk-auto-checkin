@@ -120,6 +120,10 @@ public class Open extends Activity {
         Intent d = getPackageManager().getLaunchIntentForPackage(Timer.PKG);
         try {
             if (d == null) throw new ActivityNotFoundException();
+            // 按用户设定临时调高媒体音量，确保听得清钉钉自带「极速打卡成功」语音与结果提示音（最多 48 秒自动恢复）
+            if (!getIntent().getBooleanExtra("manual", false)) {
+                Timer.boostVolume(this, 48000L);
+            }
             startActivity(d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             Timer.status(this, "已请求打开钉钉");
             if (getIntent().getBooleanExtra("manual", false)) {
@@ -127,8 +131,12 @@ public class Open extends Activity {
             } else if (!AttendanceService.begin(this,
                     getIntent().getBooleanExtra("dry", false),
                     getIntent().getBooleanExtra("screenOff", false))) {
-                Timer.status(this, "钉钉已打开。请启用无障碍以执行打卡");
-                Timer.notice(this, "请在「你的商大」启用无障碍，或打开钉钉手动打卡。");
+                String warn = "钉钉已打开，但无障碍被系统关闭，请重新开启并锁定后台";
+                Timer.status(this, warn);
+                Timer.resultNotice(this, false, "你的商大 · 无障碍已关闭", warn);
+                Timer.playChime(this, false);
+                Timer.scheduleRestoreVolume(this, 12000L);
+                AttendanceService.showOverlayAlert(getApplicationContext(), false, "无障碍已被系统关闭", "钉钉已打开，请重开无障碍并后台加锁", 5000L);
             }
         } catch (RuntimeException ex) {
             Timer.status(this, "未能启动，请检查钉钉");

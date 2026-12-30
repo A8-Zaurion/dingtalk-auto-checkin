@@ -203,11 +203,13 @@ public final class AttendanceService extends AccessibilityService {
             }, 300);
         }
 
-        // 2. 弹出结果通知（高优先级、锁屏可见）+ 悬浮弹窗卡片
+        // 2. 弹出结果通知（高优先级、锁屏可见）+ 悬浮弹窗卡片 + 播放提示音并在播完后恢复原音量
         final String noticeTitle = "你的商大 · " + popupTitle;
         final String bannerSub = popupMsg.startsWith("打卡失败，") ? popupMsg.substring(5) : popupMsg;
         handler.postDelayed(() -> {
             Timer.resultNotice(this, success, noticeTitle, popupMsg);
+            Timer.playChime(this, false);
+            Timer.scheduleRestoreVolume(this, 3000L);
             showBanner(success, popupTitle, bannerSub, screenOffAtStart ? 1500 : 4000);
         }, 450);
 
@@ -258,6 +260,77 @@ public final class AttendanceService extends AccessibilityService {
         p.edit().remove("pop_until").remove("pop_title").remove("pop_sub").remove("pop_ok").apply();
         if (System.currentTimeMillis() > until) return;
         handler.postDelayed(() -> showBanner(ok, title, sub, 4500), 400);
+    }
+
+    /** 即使无障碍被系统关闭，也可由 Open 直接弹出醒目悬浮提醒，确保用户一定知道状态。 */
+    static void showOverlayAlert(Context ctx, boolean success, String title, String message, long durationMs) {
+        if (!Settings.canDrawOverlays(ctx)) return;
+        Handler main = new Handler(Looper.getMainLooper());
+        main.post(() -> {
+            try {
+                WindowManager wm = ctx.getSystemService(WindowManager.class);
+                float d = ctx.getResources().getDisplayMetrics().density;
+                int padH = Math.round(20 * d), padV = Math.round(14 * d);
+
+                LinearLayout card = new LinearLayout(ctx);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(padH, padV, padH, padV);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(16 * d);
+                bg.setColor(0xF518181B);
+                card.setBackground(bg);
+                card.setElevation(10 * d);
+
+                View dot = new View(ctx);
+                GradientDrawable dotBg = new GradientDrawable();
+                dotBg.setShape(GradientDrawable.OVAL);
+                dotBg.setColor(success ? 0xFF22C55E : 0xFFEF4444);
+                dot.setBackground(dotBg);
+                LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Math.round(9 * d), Math.round(9 * d));
+                dotLp.rightMargin = Math.round(12 * d);
+                card.addView(dot, dotLp);
+
+                LinearLayout col = new LinearLayout(ctx);
+                col.setOrientation(LinearLayout.VERTICAL);
+
+                TextView t1 = new TextView(ctx);
+                t1.setText(title);
+                t1.setTextColor(Color.WHITE);
+                t1.setTextSize(15);
+                t1.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+                col.addView(t1);
+
+                TextView t2 = new TextView(ctx);
+                t2.setText(message);
+                t2.setTextColor(0xFFA1A1AA);
+                t2.setTextSize(12.5f);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.topMargin = Math.round(2 * d);
+                col.addView(t2, lp);
+                card.addView(col);
+
+                WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT);
+                params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                params.y = Math.round(64 * d);
+
+                Runnable remove = () -> {
+                    try { wm.removeViewImmediate(card); } catch (RuntimeException ignored) { }
+                };
+                card.setOnClickListener(v -> remove.run());
+                wm.addView(card, params);
+                main.postDelayed(remove, durationMs);
+            } catch (RuntimeException ex) {
+                Log.w(TAG, "showOverlayAlert", ex);
+            }
+        });
     }
 
     private void showBanner(boolean success, String title, String message, long durationMs) {
