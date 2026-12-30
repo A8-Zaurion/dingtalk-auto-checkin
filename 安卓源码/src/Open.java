@@ -126,17 +126,38 @@ public class Open extends Activity {
             }
             startActivity(d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             Timer.status(this, "已请求打开钉钉");
+            boolean isDry = getIntent().getBooleanExtra("dry", false);
+            boolean wasScreenOff = getIntent().getBooleanExtra("screenOff", false);
             if (getIntent().getBooleanExtra("manual", false)) {
                 getSystemService(NotificationManager.class).cancel(21);
-            } else if (!AttendanceService.begin(this,
-                    getIntent().getBooleanExtra("dry", false),
-                    getIntent().getBooleanExtra("screenOff", false))) {
-                String warn = "钉钉已打开，但无障碍被系统关闭，请重新开启并锁定后台";
-                Timer.status(this, warn);
-                Timer.resultNotice(this, false, "你的商大 · 无障碍已关闭", warn);
-                Timer.playChime(this, false);
-                Timer.scheduleRestoreVolume(this, 12000L);
-                AttendanceService.showOverlayAlert(getApplicationContext(), false, "无障碍已被系统关闭", "钉钉已打开，请重开无障碍并后台加锁", 5000L);
+            } else if (!AttendanceService.begin(this, isDry, wasScreenOff)) {
+                Context app = getApplicationContext();
+                if (isDry) {
+                    Timer.status(app, "测试已打开钉钉（无障碍被系统关闭，使用兼容模式）");
+                    Timer.AUDIO_HANDLER.postDelayed(() -> {
+                        try {
+                            app.startActivity(new Intent(Intent.ACTION_MAIN)
+                                    .addCategory(Intent.CATEGORY_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (RuntimeException ignored) { }
+                        Timer.resultNotice(app, true, "打卡成功（测试 · 无障碍已关）",
+                                "关后台仍可自动打开钉钉；但划掉后台导致系统关了无障碍，无法自动核验与关屏。");
+                        Timer.playChime(app, false);
+                        Timer.scheduleRestoreVolume(app, 3000L);
+                        AttendanceService.showOverlayAlert(app, true, "测试已打开钉钉",
+                                "关后台也能触发，但无障碍被系统关闭（无法自动核验/关屏）", 5500L);
+                    }, 3500L);
+                } else {
+                    Timer.status(app, "已打开钉钉（无障碍被系统关闭，请听钉钉语音确认）");
+                    Timer.AUDIO_HANDLER.postDelayed(() -> {
+                        String warn = "钉钉已自动打开并触发极速打卡，但无障碍被系统关闭无法自动核验与关屏，请查看钉钉确认。";
+                        Timer.resultNotice(app, true, "你的商大 · 已打开钉钉", warn);
+                        Timer.playChime(app, false);
+                        Timer.scheduleRestoreVolume(app, 3000L);
+                        AttendanceService.showOverlayAlert(app, true, "已自动打开钉钉",
+                                "极速打卡已触发（无障碍已关，无法自动核验与关屏）", 5500L);
+                    }, 10000L);
+                }
             }
         } catch (RuntimeException ex) {
             Timer.status(this, "未能启动，请检查钉钉");

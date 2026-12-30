@@ -18,7 +18,7 @@ import java.util.*;
 public class Timer extends BroadcastReceiver {
     static final String PKG="com.alibaba.android.rimet", CHANNEL="ninebell", RESULT_CHANNEL="ninebell_result";
     static final String DAILY="daily", TEST="test", AGAIN="retry";
-    private static final Handler AUDIO_HANDLER = new Handler(Looper.getMainLooper());
+    static final Handler AUDIO_HANDLER = new Handler(Looper.getMainLooper());
     private static Runnable pendingRestore;
 
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("ninebell",0);}

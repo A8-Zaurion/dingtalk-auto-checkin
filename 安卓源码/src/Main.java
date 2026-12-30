@@ -427,11 +427,6 @@ public class Main extends Activity {
                 }
             });
             volRow.addView(bar, new LinearLayout.LayoutParams(0, -2, 1f));
-
-            TextView previewBtn = text("试听", 12, cAccent, true);
-            previewBtn.setPadding(dp(10), dp(6), dp(6), dp(6));
-            previewBtn.setOnClickListener(v -> Timer.playChime(this, true));
-            volRow.addView(previewBtn);
             soundCard.addView(volRow, vrLp);
         }
 

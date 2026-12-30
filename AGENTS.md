@@ -9,7 +9,7 @@
 - **包名**：`cn.local.ninebell`（应用名：`你的商大`，界面主标题：`商大学子权威打卡`）
 - **技术栈**：纯原生 Java + Android SDK（无 Gradle、无第三方依赖，构建脚本为 `安卓源码/build.ps1`）
 - **核心原理（务必理解，切勿盲改坐标点击）**：
-  1. `Timer.java`：使用 `AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP, ...)` 每天 `21:00` 触发；开机/改时间/覆盖安装后自动重排。v2.4 起支持「21:00 自动开声音与提示音」（滑块 0%–100% + 试听），到点临时调高媒体音量（`STREAM_MUSIC`）让钉钉语音和结果铃声穿透静音/免打扰，结束后自动恢复原音量。
+  1. `Timer.java`：使用 `AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP, ...)` 每天 `21:00` 触发；开机/改时间/覆盖安装后自动重排。v2.4 起支持「21:00 自动开声音与提示音」（滑块 0%–100%），到点临时调高媒体音量（`STREAM_MUSIC`）让钉钉语音和结果铃声穿透静音/免打扰，结束后自动恢复原音量。
   2. `Open.java`：唤醒屏幕、解除无密码锁屏后拉起钉钉（`com.alibaba.android.rimet`）。有安全密码锁屏时，到点直接亮屏弹窗、播报提示音并调用 `requestDismissKeyguard` 唤起系统解锁框，解锁瞬间即跳转钉钉；若未当场解锁，由 `AttendanceService` 监听 `ACTION_USER_PRESENT` 在 **1 小时内（21:00~22:00）** 一解锁即刻跳转打卡。若触发时无障碍被系统关闭，也会强弹窗+悬浮警告+铃声提醒用户。
   3. `AttendanceService.java`：依赖钉钉内置的 **「极速打卡」** 功能（从后台打开钉钉后，钉钉自行定位并在考勤范围内打卡；范围外自动终止，绝不盲点外勤按钮）。无障碍服务负责：
      - 监听钉钉通知/弹窗中的 `(极速|上班|下班)?打卡成功`；
