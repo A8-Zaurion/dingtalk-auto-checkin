@@ -1,0 +1,8 @@
+build/
+*.p12
+*.jks
+*.keystore
+localpass.txt
+*.idsig
+.DS_Store
+Thumbs.db

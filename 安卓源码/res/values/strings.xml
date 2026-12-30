@@ -1,0 +1,3 @@
+<resources>
+    <string name="attendance_service_description">每天定时打开钉钉后短时间观察极速打卡结果并自动核验，不盲点外勤或写原因页面。</string>
+</resources>
