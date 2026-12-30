@@ -269,28 +269,42 @@ public final class AttendanceService extends AccessibilityService {
             int padH = Math.round(20 * d), padV = Math.round(14 * d);
 
             LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(padH, padV, padH, padV);
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(18 * d);
-            bg.setColor(success ? 0xF2123B3A : 0xF2B91C1C);
+            bg.setCornerRadius(16 * d);
+            bg.setColor(0xF518181B);
             card.setBackground(bg);
             card.setElevation(10 * d);
 
+            View dot = new View(this);
+            GradientDrawable dotBg = new GradientDrawable();
+            dotBg.setShape(GradientDrawable.OVAL);
+            dotBg.setColor(success ? 0xFF22C55E : 0xFFEF4444);
+            dot.setBackground(dotBg);
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Math.round(9 * d), Math.round(9 * d));
+            dotLp.rightMargin = Math.round(12 * d);
+            card.addView(dot, dotLp);
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+
             TextView t1 = new TextView(this);
-            t1.setText((success ? "✓  " : "✕  ") + title);
+            t1.setText(title);
             t1.setTextColor(Color.WHITE);
-            t1.setTextSize(17);
+            t1.setTextSize(15);
             t1.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            card.addView(t1);
+            col.addView(t1);
 
             TextView t2 = new TextView(this);
             t2.setText(message);
-            t2.setTextColor(success ? 0xFFADEECC : 0xFFFEE2E2);
-            t2.setTextSize(14);
+            t2.setTextColor(0xFFA1A1AA);
+            t2.setTextSize(12.5f);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.topMargin = Math.round(4 * d);
-            card.addView(t2, lp);
+            lp.topMargin = Math.round(2 * d);
+            col.addView(t2, lp);
+            card.addView(col);
 
             card.setOnClickListener(v -> dismissBanner());
 

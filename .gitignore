@@ -6,3 +6,5 @@ localpass.txt
 *.idsig
 .DS_Store
 Thumbs.db
+ui_preview.html
+.preview_assets/
