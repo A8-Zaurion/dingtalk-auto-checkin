@@ -71,18 +71,11 @@ public class Timer extends BroadcastReceiver {
         }catch(RuntimeException ignored){}
     }
 
-    static void status(Context c,String message){
-        String entry=format(System.currentTimeMillis())+"   "+message;
-        SharedPreferences p=prefs(c);
-        String old=p.getString("history","");
-        StringBuilder sb=new StringBuilder(entry);
-        if(!old.isEmpty()){
-            String[] lines=old.split("\n");
-            for(int idx=0;idx<lines.length && idx<9;idx++){
-                if(!lines[idx].isEmpty())sb.append('\n').append(lines[idx]);
-            }
+    static void status(Context c,String message,boolean saveDaily){
+        if(saveDaily){
+            String entry=format(System.currentTimeMillis())+"\n"+message;
+            prefs(c).edit().putString("daily_status",entry).apply();
         }
-        p.edit().putString("status",entry).putString("history",sb.toString()).commit();
         Log.i("NineBell",message);
     }
     static PendingIntent alarm(Context c,String type,long when){
@@ -99,6 +92,10 @@ public class Timer extends BroadcastReceiver {
         a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,t,p);
     }
     static void daily(Context c){
+        SharedPreferences p=prefs(c);
+        if(p.contains("history") || p.contains("status")){
+            p.edit().remove("history").remove("status").apply();
+        }
         if(!enabled(c)){
             c.getSystemService(AlarmManager.class).cancel(alarm(c,DAILY,0));
             prefs(c).edit().remove("next").apply();
@@ -217,7 +214,7 @@ public class Timer extends BroadcastReceiver {
             }
             long age=now-i.getLongExtra("at",0L);
             if(age< -2000 || age>3600000L){
-                status(c,"定时已过，未自动打开");
+                status(c,"定时已过，未自动打开",DAILY.equals(type));
                 resultNotice(c,false,"你的商大 · 打卡失败","定时延迟超过 1 小时未自动触发，请自行打开钉钉打卡");
                 return;
             }
@@ -232,10 +229,10 @@ public class Timer extends BroadcastReceiver {
         boolean isDry=TEST.equals(type) || (AGAIN.equals(type) && prefs(c).getBoolean("wait_dry",false));
         PowerManager pm=c.getSystemService(PowerManager.class);
         boolean wasScreenOff=(pm!=null && !pm.isInteractive());
-        status(c,isDry?"测试定时已触发":"定时已触发");
+        status(c,isDry?"测试定时已触发":"定时已触发",!isDry);
         KeyguardManager k=c.getSystemService(KeyguardManager.class);
         if(k.isKeyguardLocked() && k.isDeviceSecure()){
-            status(c,"等待解锁（已发手机原生锁屏通知，1 小时内解锁即跳转）");
+            status(c,"手机已锁定，等待解锁",!isDry);
             unlockNotice(c,isDry);
             long until=prefs(c).getLong("until",0);
             if(now+300000L<=until)schedule(c,AGAIN,now+300000L);
@@ -251,7 +248,7 @@ public class Timer extends BroadcastReceiver {
                 .putExtra("screenOff",wasScreenOff)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
         }catch(RuntimeException ex){
-            status(c,"请点通知打开钉钉");
+            status(c,"请点通知打开钉钉",!isDry);
         }
     }
 }

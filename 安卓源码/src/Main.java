@@ -22,6 +22,7 @@ public class Main extends Activity {
 
     private final Handler ticker = new Handler(Looper.getMainLooper());
     private TextView countdownView;
+    private boolean returnToSetup;
     private boolean dark;
     private int cBg, cCard, cDiv, cInk, cSub, cMuted, cAccent, cOk;
 
@@ -146,80 +147,85 @@ public class Main extends Activity {
         parent.addView(row, lp);
     }
 
-    private void showGuideDialog() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(22), dp(14), dp(22), dp(4));
-        String[][] items = {
-                {"1", "开权限", "打开定时与上方权限，钉钉开「极速打卡」"},
-                {"2", "后台加锁", "多任务下拉加锁不要划掉，防华为等系统关无障碍"},
-                {"3", "系统音量", "21:00 临时调高系统媒体音量听钉钉语音，打完自动恢复"},
-                {"4", "密码锁", "系统禁止绕过密码锁；到点亮屏发系统通知，1 小时内解锁即跳转"}
-        };
-        for (int i = 0; i < items.length; i++) {
-            LinearLayout r = new LinearLayout(this);
-            r.setOrientation(LinearLayout.HORIZONTAL);
-            r.setGravity(Gravity.TOP);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-            if (i > 0) rlp.topMargin = dp(11);
-
-            TextView num = text(items[i][0], 11, cInk, true);
-            num.setGravity(Gravity.CENTER);
-            num.setBackground(round(dark ? 0xFF2C2C2E : 0xFFF3F4F6, 6));
-            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(dp(20), dp(20));
-            nlp.topMargin = dp(1);
-            nlp.rightMargin = dp(9);
-            r.addView(num, nlp);
-
-            TextView body = text(items[i][1] + "  " + items[i][2], 13, cSub, false);
-            body.setLineSpacing(dp(2), 1f);
-            r.addView(body, new LinearLayout.LayoutParams(0, -2, 1f));
-            box.addView(r, rlp);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("使用指导")
-                .setView(box)
-                .setPositiveButton("知道了", null)
-                .show();
+    private boolean isHuawei() {
+        return "HUAWEI".equalsIgnoreCase(Build.MANUFACTURER)
+                || "HUAWEI".equalsIgnoreCase(Build.BRAND);
     }
 
-    private void showRecordsDialog() {
-        SharedPreferences p = Timer.prefs(this);
-        String history = p.getString("history", "");
-        if (history.isEmpty()) history = p.getString("status", "");
+    private void setDailyEnabled(boolean enabled) {
+        Timer.prefs(this).edit().putBoolean("enabled", enabled).commit();
+        if (!enabled) Timer.stop(this);
+        Timer.daily(this);
+        if (enabled && Build.VERSION.SDK_INT >= 33
+                && !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
+        }
+        draw();
+    }
+
+    private void openSetupSetting(String action) {
+        returnToSetup = true;
+        try {
+            startActivity(new Intent(action, Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }
+    }
+
+    private void showSetupDialog() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(22), dp(12), dp(22), dp(4));
+        box.setPadding(dp(22), dp(5), dp(22), dp(4));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        AlertDialog dialog = new AlertDialog.Builder(this, dark
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("设置向导")
+                .setView(scroll)
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("10 秒测试", (d, w) -> showTestDialog())
+                .create();
 
-        if (history.isEmpty()) {
-            box.addView(text("暂无运行记录", 13, cSub, false));
-        } else {
-            String[] lines = history.split("\n");
-            for (int i = 0; i < lines.length && i < 10; i++) {
-                String line = lines[i].trim();
-                if (line.isEmpty()) continue;
-                if (i > 0) box.addView(divider());
-                String[] parts = line.split("   ", 2);
-                LinearLayout item = new LinearLayout(this);
-                item.setOrientation(LinearLayout.VERTICAL);
-                item.setPadding(0, dp(8), 0, dp(8));
-                if (parts.length == 2) {
-                    item.addView(text(parts[0], 11, cMuted, false));
-                    TextView m = text(parts[1], 13, cInk, false);
-                    LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
-                    mlp.topMargin = dp(2);
-                    item.addView(m, mlp);
-                } else {
-                    item.addView(text(line, 13, cInk, false));
-                }
-                box.addView(item);
-            }
+        boolean enabled = Timer.enabled(this);
+        addRow(box, true, "每天 21:00 定时", "到点打开钉钉",
+                enabled ? "已开启" : "开启", enabled ? cOk : cAccent,
+                enabled ? null : v -> {
+                    dialog.dismiss();
+                    setDailyEnabled(true);
+                    showSetupDialog();
+                });
+        if (isHuawei()) {
+            addRow(box, false, "华为启动管理",
+                    "进入「耗电详情 → 启动管理」，关闭自动管理，开启自启动、关联启动和后台活动。\n"
+                            + "找不到时，在系统设置搜索「应用启动管理」。",
+                    "打开 ›", cAccent, v -> {
+                        dialog.dismiss();
+                        openSetupSetting(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    });
         }
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
+        if (!Timer.exact(this)) {
+            addRow(box, false, "准点提醒", "允许「闹钟和提醒」",
+                    "去设置 ›", cAccent, v -> {
+                        dialog.dismiss();
+                        openSetupSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    });
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            addRow(box, false, "从后台打开钉钉", "允许悬浮窗，并检查系统的后台弹窗设置。",
+                    "去设置 ›", cAccent, v -> {
+                        dialog.dismiss();
+                        openSetupSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+                    });
+        }
+        dialog.show();
+    }
+
+    private void showStatusDialog() {
+        String status = Timer.prefs(this).getString("daily_status", "");
         new AlertDialog.Builder(this)
-                .setTitle("最近记录")
-                .setView(sv)
+                .setTitle("最近一次定时状态")
+                .setMessage(status.isEmpty() ? "暂无定时状态" : status)
                 .setPositiveButton("关闭", null)
                 .show();
     }
@@ -227,11 +233,11 @@ public class Main extends Activity {
     private void showTestDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("10 秒后功能测试")
-                .setMessage("点「开始 10 秒测试」后，请按电源键熄屏（也可保持亮屏）。\n\n10 秒后应用会自动唤醒打开钉钉，完成后退回/自动关屏并弹出手机自带系统通知提醒。\n\n测试不会真实打卡，也不影响每天 21:00 定时；正式 21:00 按真实成功或失败通知。")
+                .setMessage("点开始后可按电源键熄屏，10 秒后观察手机亮屏和钉钉跳转。钉钉会按它自己的设置处理极速打卡。\n\n测试不修改每天 21:00 的定时。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("开始 10 秒测试", (d, w) -> {
                     Timer.schedule(this, Timer.TEST, System.currentTimeMillis() + 10000);
-                    Timer.status(this, "10 秒测试已安排（可熄屏等待）");
+                    Timer.status(this, "10 秒测试已安排（可熄屏等待）", false);
                     Toast.makeText(this, "10 秒后开始测试，现在可按电源键熄屏", Toast.LENGTH_SHORT).show();
                     moveTaskToBack(true);
                 }).show();
@@ -262,6 +268,10 @@ public class Main extends Activity {
         draw();
         ticker.removeCallbacks(tickTask);
         ticker.postDelayed(tickTask, 10000);
+        if (returnToSetup) {
+            returnToSetup = false;
+            showSetupDialog();
+        }
     }
 
     @Override protected void onPause() {
@@ -327,15 +337,7 @@ public class Main extends Activity {
         toggle.setChecked(on);
         toggle.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
         toggle.setTrackTintList(ColorStateList.valueOf(on ? cAccent : cDiv));
-        toggle.setOnCheckedChangeListener((v, b) -> {
-            Timer.prefs(this).edit().putBoolean("enabled", b).commit();
-            if (!b) Timer.stop(this);
-            Timer.daily(this);
-            if (b && Build.VERSION.SDK_INT >= 33 && !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
-            }
-            draw();
-        });
+        toggle.setOnCheckedChangeListener((v, b) -> setDailyEnabled(b));
         schedTop.addView(toggle);
         sched.addView(schedTop);
 
@@ -370,9 +372,13 @@ public class Main extends Activity {
         schedFoot.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams sfLp = new LinearLayout.LayoutParams(-1, -2);
         sfLp.topMargin = dp(12);
-        schedFoot.addView(text("建议后台加锁防掉无障碍 · 亮屏退回 · 息屏关屏", 12, cSub, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        schedFoot.addView(text("钉钉按自身设置处理极速打卡", 12, cSub, false), new LinearLayout.LayoutParams(0, -2, 1f));
         schedFoot.addView(text(on ? "运行中" : "已暂停", 12, on ? cOk : cMuted, true));
         sched.addView(schedFoot, sfLp);
+
+        LinearLayout setupCard = card(root, 18, 0, 12);
+        addRow(setupCard, true, "设置向导", isHuawei() ? "华为后台设置与熄屏测试" : "定时权限与熄屏测试",
+                "打开 ›", cAccent, v -> showSetupDialog());
 
         // 2.5 Sound & Volume Control Card (opens volume at 21:00 for DingTalk voice & result chime, then restores!)
         boolean soundOn = Timer.soundEnabled(this);
@@ -439,7 +445,7 @@ public class Main extends Activity {
 
         LinearLayout list = card(root, 18, 4, 8);
         boolean accOk = AttendanceService.isEnabled(this);
-        addRow(list, true, "无障碍服务", "读取钉钉极速打卡结果",
+        addRow(list, true, "无障碍服务", "可选，用于核验钉钉极速打卡结果",
                 accOk ? "已开启" : "去设置 ›", accOk ? cOk : cAccent,
                 accOk ? null : v -> new AlertDialog.Builder(this)
                         .setTitle("开启你的商大")
@@ -477,10 +483,9 @@ public class Main extends Activity {
 
         boolean secure = getSystemService(KeyguardManager.class).isDeviceSecure();
         addRow(list, false, "锁屏状态",
-                secure ? "已设密码锁，到点亮屏发系统通知，1 小时内解锁即跳转" : "无密码锁，息屏到点自动唤醒并关屏",
+                secure ? "到点亮屏提醒，解锁后可点通知打开钉钉" : "息屏时到点唤醒并打开钉钉",
                 secure ? "有密码" : "无密码", cSub, null);
 
-        // 4. Clean 3-button bottom bar: 使用指导 | 最近记录 | 10 秒测试
         LinearLayout toolRow = new LinearLayout(this);
         toolRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams toolLp = new LinearLayout.LayoutParams(-1, -2);
@@ -488,11 +493,7 @@ public class Main extends Activity {
 
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, -2, 1f);
         b1.rightMargin = dp(8);
-        toolRow.addView(toolButton("使用指导", v -> showGuideDialog()), b1);
-
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -2, 1f);
-        b2.rightMargin = dp(8);
-        toolRow.addView(toolButton("最近记录", v -> showRecordsDialog()), b2);
+        toolRow.addView(toolButton("运行状态", v -> showStatusDialog()), b1);
 
         toolRow.addView(toolButton("10 秒测试", v -> showTestDialog()), new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(toolRow, toolLp);

@@ -9,17 +9,21 @@ import android.view.*;
 public class Open extends Activity {
     boolean done = false;
     boolean dismissRequested = false;
+    boolean isDry;
+    boolean manual;
     Handler h = new Handler(Looper.getMainLooper());
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        isDry = getIntent().getBooleanExtra("dry", false);
+        manual = getIntent().getBooleanExtra("manual", false);
         setShowWhenLocked(true);
         setTurnScreenOn(true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         h.postDelayed(() -> {
             if (!done) {
-                Timer.status(this, "等待解锁（1 小时内解锁即自动打卡）");
+                Timer.status(this, "手机已锁定，等待解锁", !isDry && !manual);
                 finish();
             }
         }, 12000L);
@@ -35,7 +39,7 @@ public class Open extends Activity {
             k.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
                 @Override public void onDismissSucceeded() { launch(); }
                 @Override public void onDismissCancelled() {
-                    Timer.status(Open.this, "等待解锁（1 小时内解锁即自动打卡）");
+                    Timer.status(Open.this, "手机已锁定，等待解锁", !isDry && !manual);
                     finish();
                 }
                 @Override public void onDismissError() {
@@ -52,40 +56,39 @@ public class Open extends Activity {
         Intent d = getPackageManager().getLaunchIntentForPackage(Timer.PKG);
         try {
             if (d == null) throw new ActivityNotFoundException();
-            if (!getIntent().getBooleanExtra("manual", false)) {
+            if (!manual) {
                 Timer.boostVolume(this, 48000L);
             }
             startActivity(d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
-            Timer.status(this, "已请求打开钉钉");
-            boolean isDry = getIntent().getBooleanExtra("dry", false);
+            Timer.status(this, "已请求打开钉钉", !isDry && !manual);
             boolean wasScreenOff = getIntent().getBooleanExtra("screenOff", false);
-            if (getIntent().getBooleanExtra("manual", false)) {
+            if (manual) {
                 getSystemService(NotificationManager.class).cancel(21);
             } else if (!AttendanceService.begin(this, isDry, wasScreenOff)) {
                 Context app = getApplicationContext();
                 if (isDry) {
-                    Timer.status(app, "测试已打开钉钉（无障碍被系统关闭，使用兼容模式）");
+                    Timer.status(app, "测试已发送打开请求，无障碍未开启", false);
                     Timer.AUDIO_HANDLER.postDelayed(() -> {
                         try {
                             app.startActivity(new Intent(Intent.ACTION_MAIN)
                                     .addCategory(Intent.CATEGORY_HOME)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                         } catch (RuntimeException ignored) { }
-                        Timer.resultNotice(app, true, "打卡成功（测试 · 无障碍已关）",
-                                "关后台仍可自动打开钉钉；因系统关闭了无障碍，无法自动核验与关屏。");
+                        Timer.resultNotice(app, true, "测试已发送打开请求",
+                                "无障碍未开启，请查看钉钉是否打开。");
                         Timer.scheduleRestoreVolume(app, 1000L);
                     }, 3500L);
                 } else {
-                    Timer.status(app, "已打开钉钉（无障碍被系统关闭，请听钉钉语音确认）");
+                    Timer.status(app, "已请求打开钉钉，无障碍未开启，结果未核验", true);
                     Timer.AUDIO_HANDLER.postDelayed(() -> {
-                        String warn = "钉钉已自动打开并触发极速打卡，但无障碍被系统关闭无法自动核验与关屏，请查看钉钉确认。";
-                        Timer.resultNotice(app, true, "你的商大 · 已打开钉钉", warn);
+                        String warn = "已请求打开钉钉。请在钉钉确认结果，并重新开启「你的商大」的无障碍服务。";
+                        Timer.resultNotice(app, false, "你的商大 · 打卡结果未核验", warn);
                         Timer.scheduleRestoreVolume(app, 4000L);
                     }, 10000L);
                 }
             }
         } catch (RuntimeException ex) {
-            Timer.status(this, "未能启动，请检查钉钉");
+            Timer.status(this, "未能启动，请检查钉钉", !isDry && !manual);
             Timer.notice(this, "未能启动，请检查手机是否安装了钉钉。");
         }
         finish();

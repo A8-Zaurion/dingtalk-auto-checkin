@@ -150,7 +150,6 @@ public final class AttendanceService extends AccessibilityService {
             }
         }
         String text = clean(all);
-        Log.i(TAG, "钉钉通知: " + text);
         if (QUICK_SUCCESS.matcher(text).find() || resultSince(text, startedWall - 60000)) {
             finishRun(true, "打卡成功", "钉钉极速打卡已自动完成", "打卡成功（钉钉通知确认）");
         }
@@ -175,8 +174,8 @@ public final class AttendanceService extends AccessibilityService {
 
     private void finishRun(boolean success, String popupTitle, String popupMsg, String statusMsg) {
         final boolean screenOffAtStart = this.wasScreenOff;
+        Timer.status(this, statusMsg, !dry);
         reset();
-        Timer.status(this, statusMsg);
 
         // 1. 退出钉钉：原本在用手机时退回上一个应用（若钉钉仍在栈顶再补一次返回/回桌面），原本息屏则直接回桌面
         if (screenOffAtStart) {
@@ -214,7 +213,7 @@ public final class AttendanceService extends AccessibilityService {
             boolean waitDry = p.getBoolean("wait_dry", false);
             Timer.stopRetry(this);
             Log.i(TAG, "检测到用户解锁，立即执行待办打卡 dry=" + waitDry);
-            Timer.status(this, "已解锁，正在打开钉钉");
+            Timer.status(this, "已解锁，正在打开钉钉", !waitDry);
             try {
                 startActivity(new Intent(this, Open.class)
                         .putExtra("dry", waitDry)
@@ -271,7 +270,6 @@ public final class AttendanceService extends AccessibilityService {
             backs = 0;
             scrolls = 0;
             Log.i(TAG, "首次未检测到极速打卡，切回桌面再拉起钉钉重试");
-            Timer.status(this, "重试唤醒钉钉以触发极速打卡");
             performGlobalAction(GLOBAL_ACTION_HOME);
             handler.postDelayed(() -> {
                 if (started == 0) return;
@@ -302,11 +300,8 @@ public final class AttendanceService extends AccessibilityService {
             }
             // 测试模式：已确认自动打开钉钉并读取到首页，弹出「打卡成功（测试）」提醒
             if (dry && now - started >= 2500) {
-                String latest = s.latestAttendanceText();
-                String sub = "测试通过，正式 21:00 将自动打卡并按结果提醒";
-                String log = "测试完成（" + (wasScreenOff ? "息屏自动关屏" : "亮屏退回弹窗") + "）"
-                        + (latest != null ? (" · " + latest) : "");
-                finishRun(true, "打卡成功（测试）", sub, log);
+                String log = "测试完成（" + (wasScreenOff ? "息屏自动关屏" : "亮屏退回弹窗") + "）";
+                finishRun(true, "打开钉钉测试通过", "已打开钉钉并读取到首页", log);
             }
             return;
         }
@@ -458,14 +453,6 @@ public final class AttendanceService extends AccessibilityService {
                         || AttendanceService.resultSince(clean(n.getContentDescription()), since)) return true;
             }
             return false;
-        }
-
-        String latestAttendanceText() {
-            for (AccessibilityNodeInfo n : nodes) {
-                String t = n.getText() == null ? "" : n.getText().toString().trim();
-                if (t.contains("考勤打卡")) return t;
-            }
-            return null;
         }
 
         static AccessibilityNodeInfo clickable(AccessibilityNodeInfo node) {
